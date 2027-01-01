@@ -6,6 +6,9 @@ const SAYFA_OGESI = 20;
 const SAYFA_SINIRI = 500;
 const AYNI_ANDA = 10;
 const ILK_YIL = 1950;
+const AYNI_ANDA_SORGU = 8;
+const AYNI_ANDA_KONU = 20;
+const KONU_BILDIRIM = 5000;
 
 const TIPLER = {
   movie: { yol: "movie", ad: "title", ozgunAd: "original_title", tarih: "release_date", suzgec: "primary_release_date" },
@@ -37,6 +40,7 @@ export function ogeyeCevir(tr, en, type, turAdlari) {
   return {
     tmdb: tr.id,
     type,
+    dil: tr.original_language,
     ad,
     afis: AFIS + tr.poster_path,
     arka: tr.backdrop_path ? ARKA + tr.backdrop_path : null,
@@ -54,30 +58,59 @@ export async function turAdlariniAl(tmdb, type) {
   return new Map(yanit.genres.map((t) => [t.id, t.name]));
 }
 
+// Sağlayıcı numarası -> bulunduğu ülkeler.
+export async function bolgeleriAl(tmdb) {
+  const al = async (type) => {
+    const yol = `/watch/providers/${TIPLER[type].yol}`;
+    const yanit = await tmdb.al(yol);
+    // Boş liste platform satırlarını sessizce boşaltır.
+    if (!yanit?.results?.length) throw new Error(`TMDB yayımcı listesi alınamadı: ${yol}`);
+    return new Map(yanit.results.map((y) => [y.provider_id, Object.keys(y.display_priorities ?? {})]));
+  };
+  return { movie: await al("movie"), series: await al("series") };
+}
+
 async function sayfaAl(tmdb, type, sorgu, page, language) {
   const yol = `/discover/${TIPLER[type].yol}`;
   const yanit = await tmdb.al(yol, { ...sorgu, language, sort_by: "popularity.desc", page });
-  // Eksik sayfa sessizce geçilirse liste eksik yayınlanır.
-  if (!yanit?.results) throw new Error(`TMDB sayfa alınamadı: ${yol} sayfa ${page}`);
   return yanit;
 }
 
-// Bir sayfayı öğelere çevirir; gerekiyorsa aynı sayfanın İngilizcesini de alır.
-async function cevirSayfa(tmdb, type, sorgu, page, yanit, turAdlari) {
-  let en = new Map();
-  if (yanit.results.some((o) => !o.adult && o.poster_path && ingilizceGerekli(o, type))) {
-    const ingilizce = await sayfaAl(tmdb, type, sorgu, page, "en-US");
-    en = new Map(ingilizce.results.map((o) => [o.id, o]));
+// Süren İngilizce istekleri: bellek -> (anahtar -> söz). Eşzamanlı sorgular aynı öğeyi iki kez istemesin.
+const surenler = new WeakMap();
+
+// Bir sayfayı öğelere çevirir; bellekte olmayan gerektiriyorsa aynı sayfanın İngilizcesini de alır.
+async function cevirSayfa(tmdb, type, sorgu, page, yanit, turAdlari, bellek) {
+  if (!surenler.has(bellek)) surenler.set(bellek, new Map());
+  const suren = surenler.get(bellek);
+  const anahtar = (o) => `${type}:${o.id}`;
+  const yaz = (o, en) => bellek.set(anahtar(o), ogeyeCevir(o, en, type, turAdlari));
+  const beklenen = [];
+  const eksik = [];
+  for (const o of yanit.results) {
+    if (bellek.has(anahtar(o))) continue;
+    if (suren.has(anahtar(o))) beklenen.push(suren.get(anahtar(o)));
+    else if (!o.adult && o.poster_path && ingilizceGerekli(o, type)) eksik.push(o);
+    else yaz(o);
   }
-  return yanit.results.flatMap((o) => ogeyeCevir(o, en.get(o.id), type, turAdlari) ?? []);
+  if (eksik.length) {
+    const istek = sayfaAl(tmdb, type, sorgu, page, "en-US").then((ingilizce) => {
+      const en = new Map(ingilizce.results.map((o) => [o.id, o]));
+      for (const o of eksik) yaz(o, en.get(o.id));
+    });
+    for (const o of eksik) suren.set(anahtar(o), istek);
+    beklenen.push(istek.finally(() => eksik.forEach((o) => suren.delete(anahtar(o)))));
+  }
+  await Promise.all(beklenen);
+  return yanit.results.flatMap((o) => bellek.get(anahtar(o)) ?? []);
 }
 
 // İlk sayfası alınmış sorgunun kalanını toplar; enCok dolunca durur.
-async function sayfalariTopla(tmdb, type, sorgu, ilk, turAdlari, toplanan, enCok = Infinity) {
+async function sayfalariTopla(tmdb, type, sorgu, ilk, turAdlari, bellek, toplanan, enCok = Infinity) {
   const ekle = (ogeler) => {
     for (const oge of ogeler) if (!toplanan.has(oge.tmdb)) toplanan.set(oge.tmdb, oge);
   };
-  ekle(await cevirSayfa(tmdb, type, sorgu, 1, ilk, turAdlari));
+  ekle(await cevirSayfa(tmdb, type, sorgu, 1, ilk, turAdlari, bellek));
   const son = Math.min(ilk.total_pages ?? 1, SAYFA_SINIRI);
   let sira = 2;
   while (sira <= son && toplanan.size < enCok) {
@@ -85,7 +118,7 @@ async function sayfalariTopla(tmdb, type, sorgu, ilk, turAdlari, toplanan, enCok
     const sayfalar = await Promise.all(Array.from({ length: adet }, async (_, i) => {
       const page = sira + i;
       const yanit = await sayfaAl(tmdb, type, sorgu, page, "tr-TR");
-      return cevirSayfa(tmdb, type, sorgu, page, yanit, turAdlari);
+      return cevirSayfa(tmdb, type, sorgu, page, yanit, turAdlari, bellek);
     }));
     sayfalar.forEach(ekle);
     sira += adet;
@@ -112,42 +145,94 @@ const yillar = () =>
   Array.from({ length: new Date().getFullYear() - ILK_YIL + 2 }, (_, i) => `${ILK_YIL + i}-01-01`);
 const aylar = (yil) => Array.from({ length: 11 }, (_, i) => `${yil}-${String(i + 2).padStart(2, "0")}-01`);
 
-async function sorguyuTopla(tmdb, type, sorgu, turAdlari, enCok, toplanan) {
+async function sorguyuTopla(tmdb, type, sorgu, turAdlari, bellek, enCok, toplanan) {
+  const topla = (s, ilk, sinir) => sayfalariTopla(tmdb, type, s, ilk, turAdlari, bellek, toplanan, sinir);
   const ilk = await sayfaAl(tmdb, type, sorgu, 1, "tr-TR");
   const bolunecek = ilk.total_pages > SAYFA_SINIRI && (enCok ?? Infinity) > SAYFA_SINIRI * SAYFA_OGESI;
   if (!bolunecek) {
-    await sayfalariTopla(tmdb, type, sorgu, ilk, turAdlari, toplanan, enCok ?? Infinity);
+    await topla(sorgu, ilk, enCok ?? Infinity);
     return;
   }
   // Tarihsiz yapımlar dilimlere girmez: popüler olanlar bölünmemiş sorgudan gelir.
-  await sayfalariTopla(tmdb, type, sorgu, ilk, turAdlari, toplanan);
+  await topla(sorgu, ilk);
   const { suzgec } = TIPLER[type];
   for (const yil of dilimle(sorgu, suzgec, yillar())) {
     const yilIlk = await sayfaAl(tmdb, type, yil, 1, "tr-TR");
     const bas = yil[`${suzgec}.gte`];
     if (yilIlk.total_pages <= SAYFA_SINIRI || !bas) {
-      await sayfalariTopla(tmdb, type, yil, yilIlk, turAdlari, toplanan);
+      await topla(yil, yilIlk);
       continue;
     }
     for (const ay of dilimle(yil, suzgec, aylar(bas.slice(0, 4)))) {
       const ayIlk = await sayfaAl(tmdb, type, ay, 1, "tr-TR");
-      await sayfalariTopla(tmdb, type, ay, ayIlk, turAdlari, toplanan);
+      await topla(ay, ayIlk);
     }
   }
 }
 
-export async function satiriCek(tmdb, satir, turAdlari) {
-  for (const sorgular of [satir.sorgular, satir.yedekSorgular]) {
-    const hepsi = new Map();
-    for (const sorgu of sorgular) {
+const sirala = (ogeler) => [...ogeler].sort((a, b) => b.pop - a.pop || a.tmdb - b.tmdb);
+
+// bellek: "type:tmdbNo" -> öğe ya da null (elenmiş); satırlar arasında paylaşılır.
+export async function satiriCek(tmdb, satir, turAdlari, bellek = new Map()) {
+  // İlk hatadan sonra hiçbir sorgu yeni istek başlatmaz.
+  let ilkHata;
+  const istemci = {
+    al: async (yol, parametreler) => {
+      if (ilkHata) throw ilkHata;
+      try {
+        const yanit = await tmdb.al(yol, parametreler);
+        // Eksik sayfa sessizce geçilirse liste eksik yayınlanır.
+        if (!yanit?.results) throw new Error(`TMDB sayfa alınamadı: ${yol} sayfa ${parametreler.page}`);
+        return yanit;
+      } catch (hata) {
+        ilkHata ??= hata;
+        throw hata;
+      }
+    },
+  };
+  const sonuclar = [];
+  const kalan = satir.sorgular.entries();
+  const isci = async () => {
+    for (const [sira, sorgu] of kalan) {
+      if (ilkHata) throw ilkHata;
       const toplanan = new Map();
-      await sorguyuTopla(tmdb, satir.type, sorgu, turAdlari, satir.enCok, toplanan);
-      for (const [no, oge] of toplanan) if (!hepsi.has(no)) hepsi.set(no, oge);
+      await sorguyuTopla(istemci, satir.type, sorgu, turAdlari, bellek, satir.enCok, toplanan);
+      sonuclar[sira] = sirala(toplanan.values()).slice(0, satir.enCok ?? toplanan.size);
     }
-    if (hepsi.size) {
-      const sirali = [...hepsi.values()].sort((a, b) => b.pop - a.pop || a.tmdb - b.tmdb);
-      return sirali.slice(0, satir.enCok ?? sirali.length);
-    }
+  };
+  await Promise.all(Array.from({ length: AYNI_ANDA_SORGU }, isci));
+  const hepsi = new Map();
+  for (const oge of sonuclar.flat()) if (!hepsi.has(oge.tmdb)) hepsi.set(oge.tmdb, oge);
+  return sirala(hepsi.values());
+}
+
+// Konusu boş kalanlara özgün dildeki, yoksa ilk dolu çeviriyi yazar.
+export async function konulariTamamla(tmdb, ogeler, bildir = () => {}) {
+  const eksik = new Map(); // "type:tmdbNo" -> aynı içeriğin öğeleri
+  for (const oge of ogeler) {
+    if (oge.konu !== null) continue;
+    const anahtar = `${oge.type}:${oge.tmdb}`;
+    if (!eksik.has(anahtar)) eksik.set(anahtar, []);
+    eksik.get(anahtar).push(oge);
   }
-  return [];
+  const kalan = eksik.values();
+  let durdu = false;
+  let biten = 0;
+  const isci = async () => {
+    for (const ayni of kalan) {
+      if (durdu) return;
+      try {
+        const [{ type, tmdb: no, dil }] = ayni;
+        const yanit = await tmdb.al(`/${TIPLER[type].yol}/${no}/translations`);
+        const dolular = (yanit?.translations ?? []).filter((c) => c.data?.overview?.trim());
+        const secilen = dolular.find((c) => c.iso_639_1 === dil) ?? dolular[0];
+        if (secilen) for (const oge of ayni) oge.konu = konuKes(secilen.data.overview.trim());
+        if (++biten % KONU_BILDIRIM === 0) bildir(`Konular: ${biten}/${eksik.size}`);
+      } catch (hata) {
+        durdu = true;
+        throw hata;
+      }
+    }
+  };
+  await Promise.all(Array.from({ length: AYNI_ANDA_KONU }, isci));
 }

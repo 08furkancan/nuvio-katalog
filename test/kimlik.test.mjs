@@ -62,11 +62,11 @@ test("aynı öğe aynı gece ikinci kez sorulmaz", async () => {
   assert.equal(getir.cagrilar.length, 1);
 });
 
-test("tt'si boş kayıt 30 gün, dolu kayıt 90 gün sonra yeniden sorulur", async () => {
+test("tt'si boş kayıt 7 gün, dolu kayıt 90 gün sonra yeniden sorulur", async () => {
   const tmdb = sahteTmdb();
   const eski = {
-    "movie:1": { i: null, s: null, g: gunOnce(29) },
-    "movie:2": { i: null, s: null, g: gunOnce(30) },
+    "movie:1": { i: null, s: null, g: gunOnce(6) },
+    "movie:2": { i: null, s: null, g: gunOnce(7) },
     "movie:3": { i: "tt3", s: null, g: gunOnce(89) },
     "movie:4": { i: "tt4", s: null, g: gunOnce(90) },
   };

@@ -18,7 +18,7 @@ permissions:
 jobs:
   guncelle:
     runs-on: ubuntu-latest
-    timeout-minutes: 180
+    timeout-minutes: 330
     environment:
       name: github-pages
       url: ${{ steps.yayin.outputs.page_url }}

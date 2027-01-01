@@ -4,6 +4,8 @@ Nuvio'nun ana sayfasına film ve dizi satırları ekleyen katalog eklentisi. Pla
 
 Eklenti yalnızca liste verir. Video barındırmaz ve izleme bağlantısı içermez.
 
+Platform satırları bütün ülkelerin birleşimidir, ülke listesi her gece TMDB'den alınır. Bir içeriğin satırda olması Türkiye'de o platformda olduğu anlamına gelmez. Sıralama TMDB güncel popülerliğidir. Konu Türkçe, yoksa İngilizce, o da yoksa var olan dildedir.
+
 ## Kurulum
 
 1. Kurulum sayfasını aç: `https://<kullanıcı-adı>.github.io/nuvio-katalog/`
@@ -28,7 +30,7 @@ npm run uret
 node araclar/denetle.mjs site
 ```
 
-`npm run uret`, anahtarı `TMDB_KEY` ortam değişkeninden veya depoya eklenmeyen `.env` dosyasından okur. İlk üretim bir saati bulabilir.
+`npm run uret`, anahtarı `TMDB_KEY` ortam değişkeninden veya depoya eklenmeyen `.env` dosyasından okur. İlk üretim birkaç saati bulabilir.
 
 ## Kaynaklar
 

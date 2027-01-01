@@ -65,7 +65,7 @@ Kullanıcı bilgisayarının açık kalmasını istemediği ve link istediği i�
 ## Nasıl çalışır
 
 1. GitHub her gece TMDB'den listeleri çeker.
-2. Her film ve dizi için `tt...` kimliğini bulur. Bulunanları saklar, ertesi gece yalnızca yenileri sorar.
+2. Her film ve dizi için `tt...` kimliğini bulur. Bulunanları saklar, ertesi gece yalnızca yenileri sorar. Kimliği bulunamayanlar 7 gün sonra yeniden sorulur.
 3. Listeleri 100'lük dosyalara böler, kontrol eder ve yayınlar.
 4. Nuvio bu dosyaları linkten okur.
 
@@ -88,10 +88,10 @@ Satır adı "Netflix", "Korku" gibi yazılır, film/dizi ayrımını Nuvio'nun t
 
 ### Platform verisi nereden
 
-- Türkiye'de olanlar (Netflix, Prime, Disney+, HBO MAX, MUBI, Puhutv, TV+): Türkiye listesi, yalnızca abonelikle veya ücretsiz izlenenler. Kiralık ve satılık girmez.
-- Hulu, Paramount+, Peacock: Türkiye'de yok, **ABD listesi** kullanılır.
-- Apple TV+: Türkiye abonelik listesi, boşsa ABD listesi. Apple'ın mağazası girmez. Hizmetin adı "Apple TV" olarak değişmiş olabilir, mağazayla karışmaması için numarası elle doğrulanır.
-- Tabii, Exxen, GAIN: Türkiye listesi ile platformun kendi yapımları birleştirilir. Ön ölçümde Türkiye listesi çok küçüktü (Exxen 5 film/56 dizi, tabii 6/4, GAIN yok). Bu satırlar kısa kalabilir. Doğru ama kısa satır kabul edilir, alakasız içerikle doldurulmaz.
+- Platform satırları bütün ülkelerin birleşimidir. Ülke listesi her gece TMDB'den alınır. Yalnızca abonelikle veya ücretsiz izlenenler girer, kiralık ve satılık girmez.
+- Bir içeriğin satırda olması Türkiye'de o platformda olduğu anlamına gelmez.
+- Platformun kendi yapımları (dizilerde ağ, Tabii, Exxen ve GAIN'in filmlerinde yapımcı şirket) listeye eklenir. Yabancı platformlarda henüz çıkmamış olanlar girmez.
+- Hiçbir kaynağı olmayan ya da az içerikli satır kısa kalır, alakasız içerikle doldurulmaz.
 - BluTV, HBO MAX'e dönüştü. Ayrı satırı yoktur, içeriği HBO MAX'tedir.
 
 ### Tür verisi nereden
@@ -104,10 +104,10 @@ Satır adı "Netflix", "Korku" gibi yazılır, film/dizi ayrımını Nuvio'nun t
 
 ### Doluluk ve sıralama
 
-- Platform satırlarında listenin tamamı, tür satırlarında en çok 5.000 içerik. TMDB bir sorguda en çok 10.000 sonuç verir, aşan liste yıllara bölünerek çekilir.
-- Sıra: güncel popülerlik. Tür satırlarında çok az oy almış içerik elenir.
+- Platform satırlarında listenin tamamı, tür satırlarında sorgu başına en çok 5.000 içerik (ana liste ve son 60 günde çıkanlar). TMDB bir sorguda en çok 10.000 sonuç verir, aşan liste yıllara bölünerek çekilir.
+- Sıra: TMDB güncel popülerliği. Oy eşiği yoktur, yeni çıkanlar hemen görünür.
 - İçeriği olmayan satır boş liste olarak yayınlanır, Nuvio boş satırı kendisi gizler. Böylece platform kutuları hiçbir zaman kayıp listeye bağlanmaz. 20'den az içeriği olan satır gecelik raporda uyarı olarak görünür.
-- Türkçe ad ve konu kullanılır. Türkçe konu yoksa İngilizcesi.
+- Türkçe ad ve konu kullanılır. Türkçe konu yoksa İngilizcesi, o da yoksa var olan herhangi bir dildeki.
 
 ## Ayrıntı sayfası
 
@@ -147,6 +147,6 @@ Linkin kök sayfasında bu adımlar ve kopyala düğmeleri bulunur.
 
 - Programlama dili ve dosya düzeni (öneri: ek paket gerektirmeyen Node.js).
 - TMDB platform, yapımcı ve anahtar kelime numaraları. Tahmin edilmez, TMDB'den adıyla doğrulanır.
-- Oy eşiği ve gecelik çalışma saati.
+- Gecelik çalışma saati.
 - Kimlik kayıtlarının depoda nasıl saklanacağı.
 - Platform kutularının görselleri.

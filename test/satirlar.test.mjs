@@ -11,19 +11,20 @@ const adlar = [...new Set(turler.flatMap((t) => [t.film, t.dizi])
   .flatMap((s) => [...(s.kelimeler ?? []), ...(s.haric ?? [])]))];
 const kelime = Object.fromEntries(adlar.map((ad, i) => [ad, 1000 + i]));
 const numaralar = {
-  saglayici: {
-    netflix: { TR: 8, US: 9 },
-    hulu: { TR: 14, US: 15 },
-    appletv: { TR: 350, US: 351 },
-    exxen: { TR: 500 },
-  },
-  ag: { exxen: [41, 42] },
+  saglayici: { netflix: [8, 175], hulu: [15], appletv: [350], exxen: [500], puhutv: [342] },
+  ag: { netflix: [213], exxen: [41, 42] },
   sirket: { exxen: [51] },
   kelime,
   logo: {},
 };
-const satirlar = satirlariKur(platformlar, turler, numaralar, BUGUN);
+// sağlayıcı numarası -> bulunduğu ülkeler
+const bolgeler = {
+  movie: new Map([[8, ["US", "TR", "DE"]], [175, ["DE", "FR"]], [15, ["US"]], [350, ["US", "AE"]], [500, ["TR"]]]),
+  series: { 8: ["TR"], 15: ["JP", "US"], 500: ["TR"] },
+};
+const satirlar = satirlariKur(platformlar, turler, numaralar, BUGUN, bolgeler);
 const bul = (id, type) => satirlar.find((s) => s.id === id && s.type === type);
+const ulkeler = (s) => s.sorgular.filter((q) => q.watch_region).map((q) => [q.watch_region, q.with_watch_providers]);
 
 test("81 satır var: 28 platform, 1 seri, 52 tür", () => {
   const say = (grup) => satirlar.filter((s) => s.grup === grup).length;
@@ -44,7 +45,7 @@ test("sıra: netflix film, netflix dizi, prime film ... seri-filmler, tur-aksiyo
       .map((ad) => `tur-${ad}`)),
   ]);
   const seri = bul("seri-filmler", "movie");
-  assert.deepEqual([seri.ad, seri.grup, seri.sorgular, seri.yedekSorgular], ["Seri Filmler", "seri", [], []]);
+  assert.deepEqual([seri.ad, seri.grup, seri.sorgular], ["Seri Filmler", "seri", []]);
 });
 
 test("id+type çiftleri benzersiz, id'ler /^[a-z0-9-]+$/", () => {
@@ -53,54 +54,55 @@ test("id+type çiftleri benzersiz, id'ler /^[a-z0-9-]+$/", () => {
 });
 
 test("platform sorgusu kiralık ve satılık içermez", () => {
-  assert.deepEqual(bul("netflix", "movie").sorgular, [{
+  assert.deepEqual(bul("netflix", "series").sorgular[0], {
     watch_region: "TR",
     with_watch_providers: "8",
     with_watch_monetization_types: "flatrate|free|ads",
     include_adult: "false",
-  }]);
+  });
   for (const s of satirlar.filter((s) => s.grup === "platform")) {
-    for (const q of [...s.sorgular, ...s.yedekSorgular]) {
+    assert.equal("yedekSorgular" in s, false);
+    for (const q of s.sorgular) {
       if (q.with_watch_providers) {
         assert.equal(q.with_watch_monetization_types, "flatrate|free|ads");
-        assert.ok(["TR", "US"].includes(q.watch_region));
+        assert.ok(!Object.keys(q).some((k) => /date|vote_count/.test(k)));
       } else {
         assert.equal(q.watch_region, undefined);
       }
       assert.equal(q.include_adult, "false");
-      assert.ok(!Object.keys(q).some((k) => /date|vote_count/.test(k)));
     }
   }
 });
 
-test("hulu yalnız US ile sorgulanır", () => {
-  for (const type of ["movie", "series"]) {
-    const s = bul("hulu", type);
-    assert.deepEqual(s.sorgular.map((q) => [q.watch_region, q.with_watch_providers]), [["US", "15"]]);
-    assert.deepEqual(s.yedekSorgular, []);
-  }
+test("ülkeler birleşir: ülke başına tek sorgu, TR önce, sonrası alfabetik, numaralar | ile", () => {
+  assert.deepEqual(ulkeler(bul("netflix", "movie")), [["TR", "8"], ["DE", "8|175"], ["FR", "175"], ["US", "8"]]);
+  assert.deepEqual(ulkeler(bul("netflix", "series")), [["TR", "8"]]);
+  assert.deepEqual(ulkeler(bul("hulu", "series")), [["JP", "15"], ["US", "15"]]);
+  assert.deepEqual(ulkeler(bul("appletv", "movie")), [["AE", "350"], ["US", "350"]]);
 });
 
-test("appletv: sorgular TR, yedekSorgular US", () => {
-  const s = bul("appletv", "series");
-  assert.deepEqual(s.sorgular.map((q) => [q.watch_region, q.with_watch_providers]), [["TR", "350"]]);
-  assert.deepEqual(s.yedekSorgular.map((q) => [q.watch_region, q.with_watch_providers]), [["US", "351"]]);
-});
-
-test("exxen dizi: sağlayıcı ve with_networks ayrı sorgular", () => {
-  const dizi = bul("exxen", "series");
-  assert.equal(dizi.yerli, true);
-  assert.equal(dizi.sorgular.length, 2);
-  assert.equal(dizi.sorgular[0].with_watch_providers, "500");
-  assert.deepEqual(dizi.sorgular[1], { with_networks: "41|42", include_adult: "false" });
+test("kendi yapım sorgusu ülke sorgularından sonra gelir; yalnız yerli olmayanda tarih sınırı var", () => {
+  assert.deepEqual(bul("netflix", "series").sorgular.at(-1),
+    { with_networks: "213", "first_air_date.lte": BUGUN, include_adult: "false" });
+  assert.equal(bul("netflix", "series").sorgular.length, 2);
+  assert.deepEqual(bul("exxen", "series").sorgular[1], { with_networks: "41|42", include_adult: "false" });
   assert.deepEqual(bul("exxen", "movie").sorgular[1], { with_companies: "51", include_adult: "false" });
+  assert.equal(bul("exxen", "series").yerli, true);
+  const yabanciFilm = satirlariKur(platformlar, turler, { ...numaralar, sirket: { hulu: [7] } }, BUGUN, bolgeler)
+    .find((s) => s.id === "hulu" && s.type === "movie");
+  assert.deepEqual(yabanciFilm.sorgular.at(-1),
+    { with_companies: "7", "primary_release_date.lte": BUGUN, include_adult: "false" });
 });
 
-test("numarası olmayan platform yine satır olarak durur, sorgusu boştur", () => {
+test("hiçbir ülkede bulunmayan ya da numarası olmayan platform satırı yine durur", () => {
   for (const type of ["movie", "series"]) {
-    const s = bul("gain", type);
-    assert.deepEqual([s.ad, s.sorgular, s.yedekSorgular], ["GAIN", [], []]);
+    assert.deepEqual([bul("gain", type).ad, bul("gain", type).sorgular], ["GAIN", []]);
+    assert.deepEqual(bul("puhutv", type).sorgular, []);
   }
+});
+
+test("platform ayarında yalnız id, ad, yerli vardır", () => {
+  for (const p of platformlar) assert.deepEqual(Object.keys(p), ["id", "ad", "yerli"]);
 });
 
 test("aksiyon dizi MACERA kelimelerini without_keywords ile dışlar", () => {
@@ -113,27 +115,25 @@ test("aksiyon dizi MACERA kelimelerini without_keywords ile dışlar", () => {
   assert.equal(bul("tur-aksiyon", "movie").sorgular[0].without_keywords, undefined);
 });
 
-test("türlerde vote_count.gte 10, tur-yerli'de 1, enCok 5000; platformlarda enCok null", () => {
+test("türlerde oy eşiği yok; ana ve son 60 gün sorgusu; enCok 5000, platformlarda null", () => {
   for (const s of satirlar.filter((s) => s.grup === "tur")) {
     assert.equal(s.enCok, 5000);
     assert.equal(s.yerli, s.id === "tur-yerli");
-    assert.equal(s.sorgular.length, 1);
-    assert.equal(s.sorgular[0]["vote_count.gte"], s.id === "tur-yerli" ? 1 : 10);
-    assert.equal(s.sorgular[0].include_adult, "false");
+    assert.equal(s.sorgular.length, 2);
+    const alan = s.type === "movie" ? "primary_release_date" : "first_air_date";
+    const [ana, yeni] = s.sorgular;
+    assert.equal(ana[`${alan}.lte`], BUGUN);
+    assert.equal(ana[`${alan}.gte`], undefined);
+    assert.deepEqual(yeni, { ...ana, [`${alan}.gte`]: "2026-11-02" });
+    assert.equal(ana.include_adult, "false");
+    assert.ok(!Object.keys(ana).some((k) => k.startsWith("vote_count")));
   }
   assert.equal(bul("tur-yerli", "movie").sorgular[0].with_origin_country, "TR");
   for (const s of satirlar.filter((s) => s.grup === "platform")) assert.equal(s.enCok, null);
 });
 
-test("gelecek tarihli yapım türlere girmez", () => {
-  for (const s of satirlar.filter((s) => s.grup === "tur")) {
-    const alan = s.type === "movie" ? "primary_release_date.lte" : "first_air_date.lte";
-    assert.equal(s.sorgular[0][alan], BUGUN);
-  }
-});
-
 test("numaralar.json'da bulunmayan kelime adıyla hata verir", () => {
   const eksik = { ...numaralar, kelime: { ...kelime } };
   delete eksik.kelime["film noir"];
-  assert.throws(() => satirlariKur(platformlar, turler, eksik, BUGUN), /film noir/);
+  assert.throws(() => satirlariKur(platformlar, turler, eksik, BUGUN, bolgeler), /film noir/);
 });

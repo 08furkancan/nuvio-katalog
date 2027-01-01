@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { satiriCek, ogeyeCevir, turAdlariniAl } from "../src/cek.mjs";
+import { satiriCek, ogeyeCevir, turAdlariniAl, bolgeleriAl, konulariTamamla } from "../src/cek.mjs";
 
 const film = (id, ek = {}) => ({
   id, title: `Film ${id}`, original_title: `Original ${id}`, original_language: "en",
@@ -9,7 +9,7 @@ const film = (id, ek = {}) => ({
 });
 const dizi = (liste, n) => Array.from({ length: n }, (_, i) => film(liste + i));
 const satir = (ek = {}) => ({
-  id: "x", type: "movie", enCok: null, sorgular: [{ q: "a" }], yedekSorgular: [], ...ek,
+  id: "x", type: "movie", enCok: null, sorgular: [{ q: "a" }], ...ek,
 });
 const turAdlari = new Map([[27, "Korku"]]);
 
@@ -38,15 +38,6 @@ test("birden çok sorgu birleşir ve pop'a göre sıralanır", async () => {
     : [film(4, { popularity: 20 }), film(2, { popularity: 7 }), film(5, { popularity: 10 })]));
   const sonuc = await satiriCek(tmdb, satir({ sorgular: [{ q: "a" }, { q: "b" }] }), turAdlari);
   assert.deepEqual(sonuc.map((o) => o.tmdb), [4, 5, 2, 3]);
-});
-
-test("sorgular boş dönerse yedekSorgular denenir, doluysa denenmez", async () => {
-  const s = satir({ yedekSorgular: [{ q: "y" }] });
-  const bos = sahte((p) => sayfa(p.q === "y" ? [film(9)] : [], p.q === "y" ? 1 : 0));
-  assert.deepEqual((await satiriCek(bos, s, turAdlari)).map((o) => o.tmdb), [9]);
-  const dolu = sahte(() => sayfa([film(1)]));
-  await satiriCek(dolu, s, turAdlari);
-  assert.ok(dolu.cagrilar.every((c) => c.q === "a"));
 });
 
 test("discover yolu, dil ve sıralama parametreleri", async () => {
@@ -196,7 +187,7 @@ test("ogeyeCevir alanları: dizi, tür adları, yıl, arka, konu kesme", () => {
     poster_path: "/p.jpg", backdrop_path: null, first_air_date: "", genre_ids: [27, 999], popularity: 3,
   }, undefined, "series", turAdlari);
   assert.deepEqual({ ...oge, konu: undefined }, {
-    tmdb: 7, type: "series", ad: "Dizi", afis: "https://image.tmdb.org/t/p/w342/p.jpg",
+    tmdb: 7, type: "series", dil: "en", ad: "Dizi", afis: "https://image.tmdb.org/t/p/w342/p.jpg",
     arka: null, konu: undefined, yil: null, turler: ["Korku"], pop: 3,
   });
   assert.ok(oge.konu.length <= 400);
@@ -210,4 +201,109 @@ test("turAdlariniAl numarayı ada çevirir", async () => {
   const tmdb = sahte(() => ({ genres: [{ id: 27, name: "Korku" }] }));
   assert.deepEqual(await turAdlariniAl(tmdb, "series"), new Map([[27, "Korku"]]));
   assert.deepEqual(tmdb.cagrilar, [{ yol: "/genre/tv/list", language: "tr-TR" }]);
+});
+
+test("aynı içerik için İngilizce bir kez istenir: sorgular ve satırlar arası", async () => {
+  const bos = { overview: "" };
+  const tmdb = sahte((p) => sayfa([film(1, bos), film(2, { poster_path: null, ...bos })]));
+  const bellek = new Map();
+  const iki = satir({ sorgular: [{ q: "a" }, { q: "b" }] });
+  const ilk = await satiriCek(tmdb, iki, turAdlari, bellek);
+  const sonra = await satiriCek(tmdb, satir({ sorgular: [{ q: "c" }] }), turAdlari, bellek);
+  assert.equal(tmdb.cagrilar.filter((c) => c.language === "en-US").length, 1);
+  assert.deepEqual([ilk.map((o) => o.tmdb), sonra.map((o) => o.tmdb)], [[1], [1]]);
+  assert.equal(sonra[0], ilk[0]);
+  assert.equal(bellek.get("movie:1"), ilk[0]);
+  assert.equal(bellek.get("movie:2"), null);
+});
+
+test("sayfada yalnız bellekteki öğe İngilizce gerektiriyorsa istek yapılmaz", async () => {
+  const bellek = new Map([["movie:1", null]]);
+  const tmdb = sahte(() => sayfa([film(1, { overview: "" }), film(2)]));
+  assert.deepEqual((await satiriCek(tmdb, satir(), turAdlari, bellek)).map((o) => o.tmdb), [2]);
+  assert.equal(tmdb.cagrilar.length, 1);
+});
+
+const sorgulari = (n) => Array.from({ length: n }, (_, i) => ({ q: i }));
+const bekle = () => new Promise((coz) => setImmediate(coz));
+
+test("en çok 8 sorgu birden yürür, sonuç yanıt sırasından bağımsızdır", async () => {
+  let suren = 0;
+  let enFazla = 0;
+  const tmdb = sahte(async (p) => {
+    enFazla = Math.max(enFazla, ++suren);
+    for (let i = 0; i < 20 - p.q; i++) await bekle();
+    suren--;
+    return sayfa([film(p.q + 1, { popularity: p.q % 3 })]);
+  });
+  const sonuc = await satiriCek(tmdb, satir({ sorgular: sorgulari(20) }), turAdlari);
+  assert.equal(enFazla, 8);
+  assert.deepEqual(sonuc.map((o) => o.tmdb), [3, 6, 9, 12, 15, 18, 2, 5, 8, 11, 14, 17, 20, 1, 4, 7, 10, 13, 16, 19]);
+});
+
+test("bir sorgu hata verirse satır reddeder ve yeni istek başlamaz", async () => {
+  const tmdb = sahte(async (p) => {
+    if (p.q === 0) throw new Error("HTTP 500");
+    await bekle();
+    return sayfa([film(p.q * 100 + p.page)], 30);
+  });
+  await assert.rejects(satiriCek(tmdb, satir({ sorgular: sorgulari(20) }), turAdlari), /HTTP 500/);
+  const sayi = tmdb.cagrilar.length;
+  for (let i = 0; i < 50; i++) await bekle();
+  assert.equal(tmdb.cagrilar.length, sayi);
+  assert.equal(sayi, 8);
+});
+
+test("enCok sorgu başınadır, birleşim yeniden kesilmez", async () => {
+  const tmdb = sahte((p) => sayfa(dizi(p.q === "a" ? 100 : 200, 20)));
+  const sonuc = await satiriCek(tmdb, satir({ enCok: 15, sorgular: [{ q: "a" }, { q: "b" }] }), turAdlari);
+  assert.deepEqual(sonuc.map((o) => o.tmdb), [...dizi(100, 15), ...dizi(200, 15)].map((o) => o.id));
+});
+
+test("bolgeleriAl sağlayıcı numarasından ülke kodlarını kurar", async () => {
+  const tmdb = sahte((p, yol) => ({
+    results: [{ provider_id: yol.endsWith("movie") ? 8 : 9, display_priorities: { TR: 1, US: 2 } }],
+  }));
+  assert.deepEqual(await bolgeleriAl(tmdb), { movie: new Map([[8, ["TR", "US"]]]), series: new Map([[9, ["TR", "US"]]]) });
+  assert.deepEqual(tmdb.cagrilar, [{ yol: "/watch/providers/movie" }, { yol: "/watch/providers/tv" }]);
+});
+
+test("bolgeleriAl yanıt yoksa ya da liste boşsa hata atar", async () => {
+  for (const kotu of [null, {}, { results: [] }]) {
+    await assert.rejects(bolgeleriAl(sahte(() => kotu)), /watch\/providers/);
+  }
+});
+
+const konusuz = (tmdb, ek = {}) => ({ tmdb, type: "movie", dil: "ja", konu: null, ...ek });
+const ceviri = (dil, overview) => ({ iso_639_1: dil, data: { overview } });
+
+test("konulariTamamla özgün dili, yoksa ilk dolu konuyu yazar; 404 geçilir", async () => {
+  const tmdb = sahte((p, yol) => ({
+    "/movie/1/translations": { translations: [ceviri("de", "Almanca"), ceviri("ja", "Japonca")] },
+    "/tv/2/translations": { translations: [ceviri("ja", " "), ceviri("fr", ""), ceviri("ko", "Korece"), ceviri("de", "x")] },
+    "/movie/3/translations": null,
+    "/movie/4/translations": { translations: [ceviri("ja", "söz ".repeat(200))] },
+  })[yol]);
+  const ogeler = [konusuz(1), konusuz(2, { type: "series" }), konusuz(3), konusuz(4), konusuz(1),
+    konusuz(5, { konu: "Var" })];
+  await konulariTamamla(tmdb, ogeler);
+  assert.deepEqual(ogeler.slice(0, 3).map((o) => o.konu), ["Japonca", "Korece", null]);
+  assert.ok(ogeler[3].konu.length <= 400 && ogeler[3].konu.endsWith("…"));
+  assert.deepEqual([ogeler[4].konu, ogeler[5].konu], ["Japonca", "Var"]);
+  assert.equal(tmdb.cagrilar.length, 4);
+});
+
+test("konulariTamamla 20 eşzamanlı yürür ve her 5000'de bildirir", async () => {
+  let suren = 0;
+  let enFazla = 0;
+  const tmdb = sahte(async () => {
+    enFazla = Math.max(enFazla, ++suren);
+    await null;
+    suren--;
+    return { translations: [] };
+  });
+  const notlar = [];
+  await konulariTamamla(tmdb, Array.from({ length: 5001 }, (_, i) => konusuz(i)), (n) => notlar.push(n));
+  assert.equal(enFazla, 20);
+  assert.deepEqual(notlar, ["Konular: 5000/5001"]);
 });

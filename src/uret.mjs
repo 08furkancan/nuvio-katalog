@@ -7,7 +7,7 @@ import { turler as ayarTurler } from "../ayar/turler.mjs";
 import ayarNumaralar from "../ayar/numaralar.json" with { type: "json" };
 import { tmdbIstemcisi } from "./tmdb.mjs";
 import { satirlariKur } from "./satirlar.mjs";
-import { satiriCek, turAdlariniAl } from "./cek.mjs";
+import { bolgeleriAl, konulariTamamla, satiriCek, turAdlariniAl } from "./cek.mjs";
 import { kimlikDefteri } from "./kimlik.mjs";
 import { serileriCek } from "./seriler.mjs";
 import { kararVer, oncekiYayin } from "./koruma.mjs";
@@ -33,7 +33,7 @@ export async function uret({
   tmdb, getir, cikti, durum, siteKoku, bugun, anahtar, bildir = () => {},
   platformlar = ayarPlatformlar, turler = ayarTurler, numaralar = ayarNumaralar,
 }) {
-  const satirlar = satirlariKur(platformlar, turler, numaralar, bugun);
+  const satirlar = satirlariKur(platformlar, turler, numaralar, bugun, await bolgeleriAl(tmdb));
   const onceki = oncekiYayin({ kok: siteKoku, yayinlandi: durum.yayinlandi, getir });
   const eskiKimlikler = await onceki.kimlikler();
 
@@ -42,8 +42,12 @@ export async function uret({
     series: await turAdlariniAl(tmdb, "series"),
   };
   const ogeler = new Map();
+  const bellek = new Map();
   for (const satir of satirlar) {
-    if (satir.grup !== "seri") ogeler.set(satir, await satiriCek(tmdb, satir, turAdlari[satir.type]));
+    if (satir.grup === "seri") continue;
+    const liste = await satiriCek(tmdb, satir, turAdlari[satir.type], bellek);
+    ogeler.set(satir, liste);
+    if (satir.grup === "platform") bildir(`${satir.ad} (${TUR_EKI[satir.type]}): ${liste.length} içerik`);
   }
   bildir(`Satırlar çekildi: ${ogeler.size}/${satirlar.length}`);
   if (![...ogeler.values()].some((o) => o.length)) throw new Error("Bütün satırlar boş döndü, yayın yapılmadı");
@@ -63,6 +67,7 @@ export async function uret({
   });
   await coz(seriFilmleri);
   for (const satir of satirlar) if (satir.grup === "seri") ogeler.set(satir, seriFilmleri);
+  await konulariTamamla(tmdb, [...ogeler.values()].flat(), bildir);
 
   const yayin = [];
   const kayitlar = {};

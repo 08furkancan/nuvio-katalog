@@ -4,9 +4,9 @@ import { koleksiyonlariYap } from "../src/koleksiyon.mjs";
 import { manifestYap } from "../src/yayin.mjs";
 
 const platformlar = [
-  { id: "netflix", ad: "Netflix", yerli: false, bolgeler: ["TR"] },
-  { id: "hulu", ad: "Hulu", yerli: false, bolgeler: ["US"] },
-  { id: "exxen", ad: "Exxen", yerli: true, bolgeler: ["TR"] },
+  { id: "netflix", ad: "Netflix", yerli: false },
+  { id: "hulu", ad: "Hulu", yerli: false },
+  { id: "exxen", ad: "Exxen", yerli: true },
 ];
 const numaralar = { logo: { netflix: "/x.jpg" } };
 const yap = () => koleksiyonlariYap(platformlar, numaralar);

@@ -4,7 +4,7 @@ const TMDB_SINIRI = 20;
 const CINEMETA_SINIRI = 10;
 const ZAMAN_ASIMI = 15000;
 const BILDIRIM_ARASI = 5000;
-const BOS_OMUR = 30;
+const BOS_OMUR = 7;
 const DOLU_OMUR = 90;
 
 function sinirla(sinir) {

@@ -10,11 +10,11 @@ import { uret } from "../src/uret.mjs";
 const BUGUN = "2027-01-01";
 const SITE = "https://ornek.test/katalog";
 const platformlar = [
-  { id: "netflix", ad: "Netflix", yerli: false, bolgeler: ["TR"] },
-  { id: "exxen", ad: "Exxen", yerli: true, bolgeler: ["TR"] },
+  { id: "netflix", ad: "Netflix", yerli: false },
+  { id: "exxen", ad: "Exxen", yerli: true },
 ];
 const turler = [{ id: "tur-korku", ad: "Korku", film: { tur: "27" }, dizi: { tur: "27" } }];
-const numaralar = { saglayici: { netflix: { TR: 8 }, exxen: { TR: 500 } }, ag: {}, sirket: {}, kelime: {}, logo: {} };
+const numaralar = { saglayici: { netflix: [8], exxen: [500] }, ag: {}, sirket: {}, kelime: {}, logo: {} };
 
 const gecici = [];
 after(() => Promise.all(gecici.map((k) => rm(k, { recursive: true, force: true }))));
@@ -40,6 +40,9 @@ const varsayilan = () => ({
 function sahteTmdb(satirlar, { adlar = {}, seriler = {} } = {}) {
   return {
     al: async (yol, p = {}) => {
+      if (yol.startsWith("/watch/providers/")) {
+        return { results: [8, 500].map((no) => ({ provider_id: no, display_priorities: { TR: 1 } })) };
+      }
       if (yol.startsWith("/genre/")) return { genres: [] };
       if (yol.startsWith("/discover/")) {
         const type = yol.endsWith("movie") ? "movie" : "series";
@@ -215,4 +218,36 @@ test("TMDB_KEY yokken ana program açık mesajla 1 ile çıkar", () => {
     { env, encoding: "utf8" });
   assert.equal(sonuc.status, 1);
   assert.match(sonuc.stderr, /TMDB_KEY/);
+});
+
+test("watch/providers boşsa uret reddeder", async () => {
+  const temel = sahteTmdb(varsayilan());
+  const tmdb = { al: async (yol, p) => (yol.startsWith("/watch/") ? { results: [] } : temel.al(yol, p)) };
+  await assert.rejects(calistir({ tmdb }), /watch\/providers/);
+});
+
+test("ülkeler birleşir, konu tamamlanır, dil meta'ya sızmaz, platform satırları bildirilir", async () => {
+  const temel = sahteTmdb(varsayilan());
+  const ulkeFilmleri = { TR: [1, 2], DE: [2, 3] };
+  const tmdb = {
+    al: async (yol, p) => {
+      if (yol.startsWith("/watch/providers/")) {
+        return { results: [{ provider_id: 8, display_priorities: { TR: 1, DE: 2 } }] };
+      }
+      if (yol.endsWith("/translations")) return { translations: [{ iso_639_1: "ja", data: { overview: "Arasuji" } }] };
+      if (yol === "/discover/movie" && p.with_watch_providers === "8") {
+        const results = ulkeFilmleri[p.watch_region].map((no) => (no === 3
+          ? { ...icerik(no), original_language: "ja", overview: "" }
+          : icerik(no)));
+        return { results, total_pages: 1 };
+      }
+      return temel.al(yol, p);
+    },
+  };
+  const notlar = [];
+  const { cikti } = await calistir({ tmdb, bildir: (n) => notlar.push(n) });
+  const { metas } = await oku(cikti, "catalog/movie/netflix.json");
+  assert.deepEqual(metas.map((m) => [m.id, m.description]), [["tt1", "Konu"], ["tt2", "Konu"], ["tt3", "Arasuji"]]);
+  assert.ok(metas.every((m) => !("dil" in m)));
+  assert.ok(notlar.includes("Netflix (film): 3 içerik"), notlar.join("\n"));
 });
