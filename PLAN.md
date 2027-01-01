@@ -148,7 +148,7 @@ test("saniyede 35 isteği aşmaz", ...)                             // 71 istek,
 | tur-yerli | Yerli/Bölgesel | `with_origin_country=TR` | `with_origin_country=TR` |
 | tur-zombi | Zombi/Kıyamet Sonrası | "zombie", "post-apocalyptic future", "zombie apocalypse" | aynısı |
 
-Kelime kümeleri: MACERA = "adventure", "treasure hunt", "quest", "expedition", "survival", "pirate". BILIM = "space", "alien", "time travel", "robot", "dystopia", "artificial intelligence", "spacecraft", "cyberpunk", "superhero", "parallel universe". FANTASTIK = "magic", "dragon", "witch", "vampire", "mythology", "supernatural", "high fantasy", "sword and sorcery", "fairy tale", "demon". SAVAS = "war", "world war i", "world war ii", "military", "soldier", "army".
+Kelime kümeleri: MACERA = "adventure", "treasure hunt", "quest", "expedition", "survival", "pirate". BILIM = "space", "alien", "time travel", "robot", "dystopia", "artificial intelligence (a.i.)", "spacecraft", "cyberpunk", "superhero", "parallel universe". FANTASTIK = "magic", "dragon", "witch", "vampire", "mythology", "supernatural", "high fantasy", "sword and sorcery", "fairy tale", "demon". SAVAS = "war", "world war i", "world war ii", "military", "soldier", "army".
 
 - [ ] **Step 3: Başarısız testleri yaz:**
 

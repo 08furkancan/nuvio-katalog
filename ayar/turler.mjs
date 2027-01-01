@@ -1,7 +1,7 @@
 // Tür satırları, yayın sırasıyla. tur: TMDB tür numarası ("|" herhangi biri), kelimeler: herhangi biri,
 // haric: dışlanan kelimeler, ulke: yapım ülkesi. tur ile kelimeler birlikteyse ikisi de aranır.
 const MACERA = ["adventure", "treasure hunt", "quest", "expedition", "survival", "pirate"];
-const BILIM = ["space", "alien", "time travel", "robot", "dystopia", "artificial intelligence", "spacecraft",
+const BILIM = ["space", "alien", "time travel", "robot", "dystopia", "artificial intelligence (a.i.)", "spacecraft",
   "cyberpunk", "superhero", "parallel universe"];
 const FANTASTIK = ["magic", "dragon", "witch", "vampire", "mythology", "supernatural", "high fantasy",
   "sword and sorcery", "fairy tale", "demon"];

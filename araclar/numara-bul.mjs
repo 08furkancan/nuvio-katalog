@@ -9,7 +9,7 @@ import { turler } from "../ayar/turler.mjs";
 const YAYIMCILAR = ["Netflix", "Amazon Prime Video", "Prime Video", "Disney Plus", "Disney+", "HBO Max", "Max",
   "Apple TV", "Apple TV+", "Apple TV Plus", "Hulu", "Paramount Plus", "Paramount+", "Peacock", "MUBI",
   "tabii", "Exxen", "GAIN", "puhutv", "TV+", "Turkcell"];
-const YAPIMCILAR = ["tabii", "Exxen", "GAIN"]; // kendi yapımları aranacak şirket ve ağ adları
+const YAPIMCILAR = ["tabii", "Exxen", "GAIN", "GAİN"]; // kendi yapımları aranacak şirket ve ağ adları
 const NUMARALAR = new URL("../ayar/numaralar.json", import.meta.url);
 
 if (!process.env.TMDB_KEY) {

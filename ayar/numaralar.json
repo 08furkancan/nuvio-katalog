@@ -1,1 +1,149 @@
-{"saglayici":{},"ag":{},"sirket":{},"kelime":{},"logo":{}}
+{
+  "saglayici": {
+    "netflix": {
+      "TR": 8
+    },
+    "prime": {
+      "TR": 119
+    },
+    "disney": {
+      "TR": 337
+    },
+    "hbomax": {
+      "TR": 1899
+    },
+    "mubi": {
+      "TR": 11
+    },
+    "tabii": {
+      "TR": 2235
+    },
+    "exxen": {
+      "TR": 1791
+    },
+    "puhutv": {
+      "TR": 342
+    },
+    "tvplus": {
+      "TR": 1904
+    },
+    "appletv": {
+      "US": 350
+    },
+    "hulu": {
+      "US": 15
+    },
+    "paramount": {
+      "US": 2303
+    },
+    "peacock": {
+      "US": 386
+    }
+  },
+  "ag": {
+    "tabii": [
+      6854
+    ],
+    "exxen": [
+      4405,
+      8865
+    ],
+    "gain": [
+      4409
+    ]
+  },
+  "sirket": {
+    "tabii": [
+      204280,
+      295652
+    ],
+    "exxen": [
+      161080
+    ],
+    "gain": [
+      146545
+    ]
+  },
+  "kelime": {
+    "adventure": 322942,
+    "treasure hunt": 6956,
+    "quest": 207372,
+    "expedition": 1963,
+    "survival": 10349,
+    "pirate": 12988,
+    "space": 9882,
+    "alien": 9951,
+    "time travel": 4379,
+    "robot": 14544,
+    "dystopia": 4565,
+    "spacecraft": 1612,
+    "cyberpunk": 12190,
+    "superhero": 9715,
+    "parallel universe": 243230,
+    "biography": 5565,
+    "epic": 377433,
+    "sword and sandal": 317728,
+    "historical epic": 278700,
+    "erotic movie": 190370,
+    "erotic thriller": 207767,
+    "eroticism": 1664,
+    "magic": 2343,
+    "dragon": 12554,
+    "witch": 616,
+    "vampire": 3133,
+    "mythology": 2035,
+    "supernatural": 6152,
+    "high fantasy": 211227,
+    "sword and sorcery": 234213,
+    "fairy tale": 3205,
+    "demon": 15001,
+    "coming of age": 10683,
+    "teen movie": 11870,
+    "high school": 6270,
+    "teen drama": 193400,
+    "thriller": 316362,
+    "suspense": 288394,
+    "psychological thriller": 12565,
+    "film noir": 9807,
+    "neo-noir": 207268,
+    "horror": 315058,
+    "supernatural horror": 256183,
+    "slasher": 12339,
+    "musical": 4344,
+    "psychological drama": 309029,
+    "psychological horror": 295907,
+    "romance": 9840,
+    "love": 9673,
+    "romantic comedy": 389245,
+    "war": 273967,
+    "world war i": 2504,
+    "world war ii": 1956,
+    "military": 162365,
+    "soldier": 13065,
+    "army": 6092,
+    "sports": 6075,
+    "historical drama": 192772,
+    "period drama": 15060,
+    "costume drama": 195013,
+    "zombie": 12377,
+    "post-apocalyptic future": 4458,
+    "zombie apocalypse": 186565,
+    "artificial intelligence (a.i.)": 310
+  },
+  "logo": {
+    "netflix": "/gkBLKY6aHLKHmlyUlZW21l6hW4X.png",
+    "prime": "/hZcSuXWwGHuXFqlxbDa4Vg4ry3S.png",
+    "disney": "/iLCmLLMD70OxdD9URgc9pHUpwV.png",
+    "hbomax": "/726xnvmkuvv7jkz1byAdffROEX4.png",
+    "mubi": "/qghA6M8Gz8laDKFWiHiISXNM5GH.png",
+    "tabii": "/coMlFw0TyhSsjYymg1TDagVHFNH.png",
+    "exxen": "/aCIxr5xFhKXZ6H07JSVmdlQRnNE.png",
+    "puhutv": "/uAdngQJkkzQkG5VC5H8kMNbrmfP.png",
+    "tvplus": "/1979mDHz4LhcDhU9mztmdQMGt9e.png",
+    "appletv": "/aeDW7YrusPzEnc2KJIptzfdxR4F.png",
+    "hulu": "/liS0wrb71JJQaA3aAx1CqdXl04v.png",
+    "paramount": "/g4Y6n2mUMQbkhEVvZwMKBLLRRTU.png",
+    "peacock": "/2ugN55zrPQldjWB3nATmI0Gq0Gx.png",
+    "gain": "/jl6MlpZG9y0dHB0FBuzcy3QldvO.png"
+  }
+}
