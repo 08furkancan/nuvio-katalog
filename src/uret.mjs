@@ -1,0 +1,133 @@
+// Ana program: satırları çeker, kimlikleri çözer, korumayı uygular ve yayın klasörünü yazar.
+import { appendFile, mkdir, readFile, readdir, rm, writeFile } from "node:fs/promises";
+import { join, resolve } from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import { platformlar as ayarPlatformlar } from "../ayar/platformlar.mjs";
+import { turler as ayarTurler } from "../ayar/turler.mjs";
+import ayarNumaralar from "../ayar/numaralar.json" with { type: "json" };
+import { tmdbIstemcisi } from "./tmdb.mjs";
+import { satirlariKur } from "./satirlar.mjs";
+import { satiriCek, turAdlariniAl } from "./cek.mjs";
+import { kimlikDefteri } from "./kimlik.mjs";
+import { serileriCek } from "./seriler.mjs";
+import { kararVer, oncekiYayin } from "./koruma.mjs";
+import { manifestYap, metaYap, satirYaz } from "./yayin.mjs";
+import { koleksiyonlariYap } from "./koleksiyon.mjs";
+import { sayfaYap } from "./sayfa.mjs";
+
+const AZ_ICERIK = 20;
+const TUR_EKI = { movie: "film", series: "dizi" };
+
+async function anahtarTara(kok, anahtar) {
+  for (const girdi of await readdir(kok, { recursive: true, withFileTypes: true })) {
+    if (!girdi.isFile()) continue;
+    if ((await readFile(join(girdi.parentPath, girdi.name), "utf8")).includes(anahtar)) {
+      // Sızan çıktı yayınlanabilecek yerde bırakılmaz.
+      await rm(kok, { recursive: true, force: true });
+      throw new Error("Çıktıda TMDB anahtarı bulundu, yayın klasörü silindi");
+    }
+  }
+}
+
+export async function uret({
+  tmdb, getir, cikti, durum, siteKoku, bugun, anahtar,
+  platformlar = ayarPlatformlar, turler = ayarTurler, numaralar = ayarNumaralar,
+}) {
+  const satirlar = satirlariKur(platformlar, turler, numaralar, bugun);
+  const onceki = oncekiYayin({ kok: siteKoku, yayinlandi: durum.yayinlandi, getir });
+  const eskiKimlikler = await onceki.kimlikler();
+
+  const turAdlari = {
+    movie: await turAdlariniAl(tmdb, "movie"),
+    series: await turAdlariniAl(tmdb, "series"),
+  };
+  const ogeler = new Map();
+  for (const satir of satirlar) {
+    if (satir.grup !== "seri") ogeler.set(satir, await satiriCek(tmdb, satir, turAdlari[satir.type]));
+  }
+  if (![...ogeler.values()].some((o) => o.length)) throw new Error("Bütün satırlar boş döndü, yayın yapılmadı");
+
+  // Yerliler önce çözülür: Cinemeta denetimi aynı içeriğin bütün satırlardaki kimliğini belirler.
+  const defter = kimlikDefteri({ tmdb, getir, eski: eskiKimlikler, bugun });
+  const topla = (yerli) => satirlar.filter((s) => s.yerli === yerli).flatMap((s) => ogeler.get(s) ?? []);
+  const kimlikler = new Map(await defter.coz(topla(true), { yerli: true }));
+  const coz = async (liste) => {
+    for (const [anahtarAdi, id] of await defter.coz(liste, { yerli: false })) kimlikler.set(anahtarAdi, id);
+  };
+  await coz(topla(false));
+
+  const filmler = new Map([...ogeler.values()].flat().filter((o) => o.type === "movie").map((o) => [o.tmdb, o]));
+  const seriFilmleri = await serileriCek({
+    tmdb, defter, filmler: [...filmler.values()], turAdlari: turAdlari.movie, bugun,
+  });
+  await coz(seriFilmleri);
+  for (const satir of satirlar) if (satir.grup === "seri") ogeler.set(satir, seriFilmleri);
+
+  const yayin = [];
+  const kayitlar = {};
+  const notlar = [];
+  for (const satir of satirlar) {
+    const tekil = new Map();
+    for (const oge of ogeler.get(satir)) {
+      const id = kimlikler.get(`${oge.type}:${oge.tmdb}`);
+      if (!tekil.has(id)) tekil.set(id, metaYap(oge, id));
+    }
+    let metas = [...tekil.values()];
+    const anahtarAdi = `${satir.type}:${satir.id}`;
+    const yeni = metas.length;
+    const { koru, kayit } = kararVer(yeni, durum.yayinlandi ? durum.satirlar[anahtarAdi] : undefined);
+    const ad = `${satir.ad} (${TUR_EKI[satir.type]})`;
+    if (koru) {
+      metas = await onceki.satir(satir.type, satir.id);
+      notlar.push(`KORUNDU: ${ad}: yeni liste ${yeni}, eski ${metas.length} içerik yayında (${kayit.kucukGece}. gece)`);
+    }
+    if (metas.length < AZ_ICERIK) notlar.push(`UYARI: ${ad}: ${metas.length} içerik`);
+    kayitlar[anahtarAdi] = kayit;
+    yayin.push({ satir, metas });
+  }
+
+  await rm(cikti, { recursive: true, force: true });
+  await mkdir(join(cikti, "durum"), { recursive: true });
+  const yaz = (yol, metin) => writeFile(join(cikti, yol), metin);
+  for (const { satir, metas } of yayin) await satirYaz(cikti, satir, metas);
+  await yaz("manifest.json", JSON.stringify(manifestYap(satirlar)));
+  await yaz("durum/kimlikler.json", JSON.stringify(defter.disaAktar()));
+  const koleksiyonJson = JSON.stringify(koleksiyonlariYap(platformlar, numaralar), null, 2);
+  await yaz("koleksiyonlar.json", koleksiyonJson);
+  await yaz("index.html", sayfaYap({ koleksiyonJson, guncelleme: bugun }));
+  if (anahtar) await anahtarTara(cikti, anahtar);
+
+  const toplam = yayin.reduce((n, y) => n + y.metas.length, 0);
+  const rapor = [`${bugun}: ${yayin.length} satır, ${toplam} içerik`, ...notlar].map((s) => `- ${s}`).join("\n");
+  return { durum: { ...durum, satirlar: kayitlar }, rapor };
+}
+
+async function ana() {
+  const anahtar = process.env.TMDB_KEY?.trim();
+  if (!anahtar) {
+    console.error("TMDB_KEY tanımlı değil. Anahtarı TMDB_KEY ortam değişkeni olarak ver.");
+    process.exitCode = 1;
+    return;
+  }
+  try {
+    const kok = fileURLToPath(new URL("..", import.meta.url));
+    const durumYolu = resolve(kok, "durum.json");
+    const { durum, rapor } = await uret({
+      tmdb: tmdbIstemcisi({ anahtar }),
+      getir: fetch,
+      cikti: resolve(kok, "site"),
+      durum: JSON.parse(await readFile(durumYolu, "utf8")),
+      siteKoku: process.env.SITE_KOKU,
+      bugun: new Date().toISOString().slice(0, 10),
+      anahtar,
+    });
+    await writeFile(durumYolu, `${JSON.stringify(durum, null, 2)}\n`);
+    console.log(rapor);
+    if (process.env.GITHUB_STEP_SUMMARY) await appendFile(process.env.GITHUB_STEP_SUMMARY, `${rapor}\n`);
+  } catch (hata) {
+    console.error(`HATA: ${String(hata.message).replaceAll(anahtar, "***")}`);
+    process.exitCode = 1;
+  }
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) await ana();

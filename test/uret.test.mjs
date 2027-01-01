@@ -1,0 +1,218 @@
+import { test, after } from "node:test";
+import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import { mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join, relative } from "node:path";
+import { fileURLToPath } from "node:url";
+import { uret } from "../src/uret.mjs";
+
+const BUGUN = "2027-01-01";
+const SITE = "https://ornek.test/katalog";
+const platformlar = [
+  { id: "netflix", ad: "Netflix", yerli: false, bolgeler: ["TR"] },
+  { id: "exxen", ad: "Exxen", yerli: true, bolgeler: ["TR"] },
+];
+const turler = [{ id: "tur-korku", ad: "Korku", film: { tur: "27" }, dizi: { tur: "27" } }];
+const numaralar = { saglayici: { netflix: { TR: 8 }, exxen: { TR: 500 } }, ag: {}, sirket: {}, kelime: {}, logo: {} };
+
+const gecici = [];
+after(() => Promise.all(gecici.map((k) => rm(k, { recursive: true, force: true }))));
+async function klasor() {
+  const yol = await mkdtemp(join(tmpdir(), "uret-"));
+  gecici.push(yol);
+  return yol;
+}
+
+const aralik = (bas, n) => Array.from({ length: n }, (_, i) => bas + i);
+const icerik = (id, ad) => ({
+  id, title: ad ?? `Film ${id}`, name: ad ?? `Dizi ${id}`, original_language: "en", overview: "Konu",
+  poster_path: `/${id}.jpg`, release_date: "2001-01-01", first_air_date: "2001-01-01",
+  popularity: 100000 - id, genre_ids: [], adult: false,
+});
+// Satır başına içerik numaraları; anahtar "movie:netflix" biçiminde.
+const varsayilan = () => ({
+  "movie:netflix": aralik(1, 150), "series:netflix": aralik(1000, 30),
+  "movie:exxen": aralik(2000, 25), "series:exxen": aralik(3000, 25),
+  "movie:tur-korku": aralik(4000, 25), "series:tur-korku": aralik(5000, 25),
+});
+
+function sahteTmdb(satirlar, { adlar = {}, seriler = {} } = {}) {
+  return {
+    al: async (yol, p = {}) => {
+      if (yol.startsWith("/genre/")) return { genres: [] };
+      if (yol.startsWith("/discover/")) {
+        const type = yol.endsWith("movie") ? "movie" : "series";
+        const id = { 8: "netflix", 500: "exxen" }[p.with_watch_providers] ?? "tur-korku";
+        const results = (satirlar[`${type}:${id}`] ?? []).map((no) => icerik(no, adlar[no]));
+        return { results, total_pages: 1 };
+      }
+      if (yol.startsWith("/collection/")) {
+        const no = Number(yol.split("/")[2]);
+        return { id: no, parts: Object.keys(seriler).filter((f) => seriler[f] === no).map((f) => icerik(Number(f))) };
+      }
+      const no = Number(yol.split("/")[2]);
+      return { imdb_id: `tt${no}`, belongs_to_collection: seriler[no] ? { id: seriler[no] } : null };
+    },
+  };
+}
+
+// Cinemeta her şeyi bulur (yok kümesi dışında); site istekleri verilen klasörden karşılanır.
+function sahteGetir({ yayin, yok = [] } = {}) {
+  const cagrilar = [];
+  const getir = async (adres) => {
+    const url = String(adres);
+    cagrilar.push(url);
+    if (url.startsWith(SITE)) {
+      try {
+        return new Response(await readFile(join(yayin, url.slice(SITE.length + 1)), "utf8"));
+      } catch {
+        return new Response("yok", { status: 404 });
+      }
+    }
+    const tt = url.split("/").at(-1).replace(".json", "");
+    return yok.includes(tt) ? new Response("", { status: 404 }) : Response.json({ meta: { id: tt } });
+  };
+  return Object.assign(getir, { cagrilar });
+}
+
+const ilkDurum = () => ({ yayinlandi: false, satirlar: {} });
+const calistir = async (ek = {}) => {
+  const cikti = ek.cikti ?? await klasor();
+  const sonuc = await uret({
+    tmdb: sahteTmdb(varsayilan()), getir: sahteGetir(), durum: ilkDurum(), siteKoku: SITE,
+    bugun: BUGUN, platformlar, turler, numaralar, ...ek, cikti,
+  });
+  return { ...sonuc, cikti };
+};
+const oku = async (kok, yol) => JSON.parse(await readFile(join(kok, yol), "utf8"));
+const idler = async (kok, yol) => (await oku(kok, yol)).metas.map((m) => m.id);
+async function dosyalar(kok) {
+  const hepsi = await readdir(kok, { recursive: true, withFileTypes: true });
+  return hepsi.filter((d) => d.isFile()).map((d) => relative(kok, join(d.parentPath, d.name)).replaceAll("\\", "/"));
+}
+
+test("yayın klasörü eksiksiz yazılır, durum yeni nesnedir, eski dosyalar silinir", async () => {
+  const cikti = await klasor();
+  await writeFile(join(cikti, "eski.txt"), "eski");
+  const durum = ilkDurum();
+  const sonuc = await calistir({ cikti, durum });
+
+  const yazilan = await dosyalar(cikti);
+  for (const yol of ["manifest.json", "index.html", "koleksiyonlar.json", "durum/kimlikler.json",
+    "catalog/movie/netflix.json", "catalog/movie/netflix/skip=100.json", "catalog/movie/netflix/skip=150.json",
+    "catalog/movie/seri-filmler.json", "catalog/series/tur-korku.json"]) {
+    assert.ok(yazilan.includes(yol), yol);
+  }
+  assert.ok(!yazilan.includes("eski.txt"));
+  assert.equal((await oku(cikti, "manifest.json")).catalogs.length, 7);
+  assert.equal((await oku(cikti, "koleksiyonlar.json")).length, 4);
+  assert.deepEqual(durum, ilkDurum());
+  assert.equal(sonuc.durum.yayinlandi, false);
+  assert.deepEqual(sonuc.durum.satirlar["movie:netflix"], { sayi: 150, kucukGece: 0 });
+  assert.deepEqual(sonuc.durum.satirlar["series:netflix"], { sayi: 30, kucukGece: 0 });
+});
+
+test("yerli kimlikler önce çözülür: aynı içerik her satırda aynı kimliği alır", async () => {
+  const satirlar = { ...varsayilan(), "movie:netflix": [7], "movie:exxen": [7] };
+  const { cikti } = await calistir({ tmdb: sahteTmdb(satirlar), getir: sahteGetir({ yok: ["tt7"] }) });
+  assert.deepEqual(await idler(cikti, "catalog/movie/netflix.json"), ["tmdb:7"]);
+  assert.deepEqual(await idler(cikti, "catalog/movie/exxen.json"), ["tmdb:7"]);
+});
+
+test("seri filmleri toplanan filmlerden kurulur ve kimlikleri çözülür", async () => {
+  const tmdb = sahteTmdb(varsayilan(), { seriler: { 1: 9, 9999: 9 } });
+  const { cikti } = await calistir({ tmdb });
+  assert.deepEqual(await idler(cikti, "catalog/movie/seri-filmler.json"), ["tt1", "tt9999"]);
+});
+
+test("aynı satırda aynı kimliğe düşen iki içerikten ilki kalır", async () => {
+  const temel = sahteTmdb({ ...varsayilan(), "movie:netflix": [1, 2] });
+  const tmdb = { al: async (yol, p) => (/^\/movie\/[12]$/.test(yol) ? { imdb_id: "tt55" } : temel.al(yol, p)) };
+  const { cikti, durum } = await calistir({ tmdb });
+  const metas = (await oku(cikti, "catalog/movie/netflix.json")).metas;
+  assert.deepEqual(metas.map((m) => [m.id, m.name]), [["tt55", "Film 1"]]);
+  assert.equal(durum.satirlar["movie:netflix"].sayi, 1);
+});
+
+test("bir satır 200 ile boş dönerse eski içeriği yayınlanır", async () => {
+  const ilk = await calistir();
+  const durum = { ...ilk.durum, yayinlandi: true };
+  const kopya = structuredClone(durum);
+  const getir = sahteGetir({ yayin: ilk.cikti });
+  const ikinci = await calistir({
+    tmdb: sahteTmdb({ ...varsayilan(), "movie:netflix": [] }), getir, durum,
+  });
+  for (const yol of ["catalog/movie/netflix.json", "catalog/movie/netflix/skip=100.json"]) {
+    assert.deepEqual(await oku(ikinci.cikti, yol), await oku(ilk.cikti, yol));
+  }
+  assert.deepEqual(ikinci.durum.satirlar["movie:netflix"], { sayi: 150, kucukGece: 1 });
+  assert.equal(ikinci.durum.yayinlandi, true);
+  assert.deepEqual(durum, kopya);
+  assert.match(ikinci.rapor, /KORUNDU: Netflix \(film\)/);
+  assert.ok(getir.cagrilar.includes(`${SITE}/durum/kimlikler.json`));
+});
+
+test("yayinlandi true iken site okunamazsa uret reddeder ve çıktıya dokunmaz", async () => {
+  const cikti = await klasor();
+  await writeFile(join(cikti, "eski.txt"), "eski");
+  const durum = { yayinlandi: true, satirlar: {} };
+  await assert.rejects(calistir({ cikti, durum, getir: sahteGetir({ yayin: cikti }) }), /Önceki yayın okunamadı/);
+  assert.deepEqual(await dosyalar(cikti), ["eski.txt"]);
+});
+
+test("yayinlandi false iken küçülme koruması uygulanmaz ve site istenmez", async () => {
+  const getir = sahteGetir();
+  const durum = { yayinlandi: false, satirlar: { "movie:netflix": { sayi: 5000, kucukGece: 0 } } };
+  const sonuc = await calistir({ durum, getir });
+  assert.equal((await idler(sonuc.cikti, "catalog/movie/netflix.json")).length, 100);
+  assert.deepEqual(sonuc.durum.satirlar["movie:netflix"], { sayi: 150, kucukGece: 0 });
+  assert.ok(!getir.cagrilar.some((a) => a.startsWith(SITE)));
+});
+
+test("bir satırın isteği kalıcı hata verirse uret reddeder", async () => {
+  const temel = sahteTmdb(varsayilan());
+  const tmdb = {
+    al: async (yol, p) => {
+      if (p?.with_watch_providers === "500") throw new Error("TMDB isteği başarısız (/discover/movie): HTTP 500");
+      return temel.al(yol, p);
+    },
+  };
+  await assert.rejects(calistir({ tmdb }), /HTTP 500/);
+});
+
+test("bütün satırlar boşsa uret reddeder", async () => {
+  await assert.rejects(calistir({ tmdb: sahteTmdb({}) }), /Bütün satırlar boş/);
+});
+
+test("20'den az içerikli satır raporda UYARI olarak geçer", async () => {
+  const satirlar = { ...varsayilan(), "series:exxen": aralik(3000, 19), "movie:exxen": aralik(2000, 20) };
+  const { rapor } = await calistir({ tmdb: sahteTmdb(satirlar) });
+  assert.match(rapor, /UYARI: Exxen \(dizi\): 19/);
+  assert.doesNotMatch(rapor, /UYARI: Exxen \(film\)/);
+});
+
+test("çıktıda anahtar yoktur", async () => {
+  const anahtar = "sahte-anahtar-0123456789";
+  const { cikti } = await calistir({ anahtar });
+  for (const yol of await dosyalar(cikti)) {
+    assert.ok(!(await readFile(join(cikti, yol), "utf8")).includes(anahtar), yol);
+  }
+  const sizan = await klasor();
+  const tmdb = sahteTmdb(varsayilan(), { adlar: { 5000: `Ad ${anahtar}` } });
+  await assert.rejects(calistir({ anahtar, tmdb, cikti: sizan }), (hata) => {
+    assert.match(hata.message, /anahtar/i);
+    assert.ok(!hata.message.includes(anahtar));
+    return true;
+  });
+  await assert.rejects(readdir(sizan), { code: "ENOENT" });
+});
+
+test("TMDB_KEY yokken ana program açık mesajla 1 ile çıkar", () => {
+  const env = { ...process.env };
+  delete env.TMDB_KEY;
+  const sonuc = spawnSync(process.execPath, [fileURLToPath(new URL("../src/uret.mjs", import.meta.url))],
+    { env, encoding: "utf8" });
+  assert.equal(sonuc.status, 1);
+  assert.match(sonuc.stderr, /TMDB_KEY/);
+});
