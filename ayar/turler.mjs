@@ -18,7 +18,8 @@ export const turler = [
   ayni("tur-biyografi", "Biyografi", { kelimeler: ["biography"] }),
   ayni("tur-gizem", "Dedektif/Gizem", { tur: "9648" }),
   ayni("tur-drama", "Drama", { tur: "18" }),
-  ayni("tur-epik", "Epik/Destansı", { kelimeler: ["epic", "sword and sandal", "historical epic"] }),
+  ayni("tur-epik", "Epik/Destansı", { kelimeler: ["sword and sandal", "historical epic", "sword and sorcery",
+    "ancient rome", "roman empire", "ancient greece", "ancient world", "gladiator", "crusade"] }),
   {
     id: "tur-erotik", ad: "Erotik",
     film: { kelimeler: ["erotic movie", "erotic thriller", "eroticism"] },

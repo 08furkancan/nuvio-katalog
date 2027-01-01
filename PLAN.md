@@ -128,7 +128,7 @@ test("saniyede 35 isteği aşmaz", ...)                             // 71 istek,
 | tur-biyografi | Biyografi | "biography" | "biography" |
 | tur-gizem | Dedektif/Gizem | 9648 | 9648 |
 | tur-drama | Drama | 18 | 18 |
-| tur-epik | Epik/Destansı | "epic", "sword and sandal", "historical epic" | aynısı |
+| tur-epik | Epik/Destansı | "sword and sandal", "historical epic", "sword and sorcery", "ancient rome", "roman empire", "ancient greece", "ancient world", "gladiator", "crusade" | aynısı |
 | tur-erotik | Erotik | "erotic movie", "erotic thriller", "eroticism" | "erotic thriller", "eroticism" |
 | tur-fantastik | Fantastik | 14 | 10765 + FANTASTIK |
 | tur-genclik | Gençlik | "coming of age", "teen movie", "high school" | "coming of age", "teen drama", "high school" |
