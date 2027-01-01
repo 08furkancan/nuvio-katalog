@@ -1,0 +1,131 @@
+// Yayın klasörünü ya da yayındaki siteyi denetler: node araclar/denetle.mjs <kok>
+import { readFile } from "node:fs/promises";
+import { join } from "node:path";
+import { pathToFileURL } from "node:url";
+
+const CINEMETA = "https://v3-cinemeta.strem.io/meta";
+const CINEMETA_SINIRI = 8;
+const ZAMAN_ASIMI = 20_000;
+const AZ_ICERIK = 20;
+const ORNEK_SAYISI = 5;
+
+function okuyucu(kok, getir) {
+  const adres = /^https?:\/\//i.test(kok) ? kok.replace(/\/+$/, "") : null;
+  return async (yol) => {
+    if (!adres) return JSON.parse(await readFile(join(kok, yol), "utf8"));
+    const yanit = await getir(`${adres}/${yol}`, { signal: AbortSignal.timeout(ZAMAN_ASIMI) });
+    if (!yanit.ok) throw new Error(`HTTP ${yanit.status}`);
+    return yanit.json();
+  };
+}
+
+const sorun = (hata) =>
+  hata instanceof SyntaxError ? "bozuk içerik" : hata.code === "ENOENT" ? "dosya yok" : hata.message;
+
+const dolu = (deger) => typeof deger === "string" && deger.trim() !== "";
+
+function rastgele(liste, adet) {
+  const kalan = [...liste];
+  return Array.from({ length: Math.min(adet, kalan.length) },
+    () => kalan.splice(Math.floor(Math.random() * kalan.length), 1)[0]);
+}
+
+// Satırı boş sayfaya kadar gezer; öğe hatalarını ekler, kimlikleri döndürür.
+async function satirDenetle(oku, { type, id }, ad, hatalar) {
+  const kimlikler = new Set();
+  const yinelenen = new Set();
+  let sayi = 0;
+  let yol = `catalog/${type}/${id}.json`;
+  for (;;) {
+    let metas;
+    try {
+      metas = (await oku(yol))?.metas;
+      if (!Array.isArray(metas)) throw new Error("bozuk içerik");
+    } catch (hata) {
+      hatalar.push(`${ad}: ${yol}: ${sorun(hata)}`);
+      return { sayi, kimlikler, tam: false };
+    }
+    if (!metas.length) return { sayi, kimlikler, tam: true };
+
+    for (const meta of metas) {
+      sayi++;
+      if (!meta || typeof meta !== "object") {
+        hatalar.push(`${ad}: ${sayi}. sırada bozuk öğe`);
+        continue;
+      }
+      const kim = dolu(meta.id) ? meta.id : `${sayi}. sıradaki öğe`;
+      if (meta.type !== type) hatalar.push(`${ad}: ${kim}: yanlış tür (${meta.type})`);
+      if (Object.hasOwn(meta, "imdbRating")) hatalar.push(`${ad}: ${kim}: imdbRating içeriyor`);
+      if (!dolu(meta.name)) hatalar.push(`${ad}: ${kim}: adı boş`);
+      if (!dolu(meta.id)) hatalar.push(`${ad}: ${kim}: kimliği boş`);
+      else if (!kimlikler.has(meta.id)) kimlikler.add(meta.id);
+      else if (!yinelenen.has(meta.id)) {
+        yinelenen.add(meta.id);
+        hatalar.push(`${ad}: ${kim}: yinelenen kimlik`);
+      }
+    }
+    yol = `catalog/${type}/${id}/skip=${sayi}.json`;
+  }
+}
+
+async function cinemetaDenetle(ornekler, getir, uyarilar) {
+  // Sabit sayıda işçi aynı listeden çeker.
+  const kalan = ornekler.entries();
+  const isci = async () => {
+    for (const [yol, ad] of kalan) {
+      try {
+        const yanit = await getir(`${CINEMETA}/${yol}.json`, { signal: AbortSignal.timeout(ZAMAN_ASIMI) });
+        if (!yanit.ok && yanit.status !== 404) throw new Error(`HTTP ${yanit.status}`);
+        if (yanit.status === 404 || !(await yanit.json())?.meta?.id) {
+          uyarilar.push(`${ad}: ${yol}: Cinemeta'da bulunamadı`);
+        }
+      } catch (hata) {
+        uyarilar.push(`${ad}: ${yol}: Cinemeta'ya ulaşılamadı (${sorun(hata)})`);
+      }
+    }
+  };
+  await Promise.all(Array.from({ length: CINEMETA_SINIRI }, isci));
+}
+
+export async function denetle({ kok, getir }) {
+  const hatalar = [];
+  const uyarilar = [];
+  const oku = okuyucu(kok, getir);
+
+  let kataloglar;
+  try {
+    kataloglar = (await oku("manifest.json"))?.catalogs;
+    if (!Array.isArray(kataloglar) || !kataloglar.length) throw new Error("katalog listesi yok");
+  } catch (hata) {
+    hatalar.push(`manifest.json: ${sorun(hata)}`);
+    return { hatalar, uyarilar };
+  }
+
+  const ornekler = new Map();
+  for (const katalog of kataloglar) {
+    const ad = `${katalog?.name} (${katalog?.type})`;
+    const { sayi, kimlikler, tam } = await satirDenetle(oku, katalog ?? {}, ad, hatalar);
+    // Yarım okunan satırın sayısı bilinmez.
+    if (tam && sayi < AZ_ICERIK) uyarilar.push(`${ad}: ${sayi} içerik`);
+    const ttler = [...kimlikler].filter((k) => /^tt\d+$/.test(k));
+    for (const tt of rastgele(ttler, ORNEK_SAYISI)) ornekler.set(`${katalog.type}/${tt}`, ad);
+  }
+  await cinemetaDenetle(ornekler, getir, uyarilar);
+  return { hatalar, uyarilar };
+}
+
+async function ana() {
+  const kok = process.argv[2];
+  if (!kok) {
+    console.error("Kullanım: node araclar/denetle.mjs <adres ya da klasör>");
+    process.exitCode = 1;
+    return;
+  }
+  const { hatalar, uyarilar } = await denetle({ kok, getir: fetch });
+  for (const hata of hatalar) console.log(`HATA: ${hata}`);
+  for (const uyari of uyarilar) console.log(`UYARI: ${uyari}`);
+  console.log(`${hatalar.length} hata, ${uyarilar.length} uyarı`);
+  if (hatalar.length) process.exitCode = 1;
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) await ana();
