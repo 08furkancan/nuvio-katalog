@@ -4,9 +4,9 @@ Nuvio'nun ana sayfasına film ve dizi satırları ekleyen katalog eklentisi. Pla
 
 Eklenti yalnızca liste verir. Video barındırmaz ve izleme bağlantısı içermez.
 
-Platform satırları bütün ülkelerden toplanır, ülke listesi her gece TMDB'den alınır. Her içerik tek platformda görünür: önce kendi platformu, değilse Türkiye'de bulunduğu platform (film Türkiye'de birden çok platformdaysa stüdyosununki: Warner filmleri HBO Max, Disney filmleri Disney+), o da yoksa en çok ülkede sunan platform. Tür satırları TMDB güncel popülerliğine göre sıralanır. Platform satırlarında da öyledir, yalnızca Türkiye'de olmayan ve az ülkede bulunan içerikler geriye düşer. Konu Türkçe, yoksa İngilizce, o da yoksa var olan dildedir.
+Platform satırları bütün ülkelerden toplanır, ülke listesi her gece TMDB'den alınır. Her içerik tek platformda görünür: önce kendi platformu, değilse Türkiye'de bulunduğu platform (film Türkiye'de birden çok platformdaysa stüdyosununki: Warner filmleri HBO Max, Disney filmleri Disney+), o da yoksa en çok ülkede sunan platform. Tür satırları TMDB güncel popülerliğine göre sıralanır. Platform satırları haftanın trendleriyle başlar, kalanlar popülerlik sırasındadır; yalnızca Türkiye'de olmayan ve az ülkede bulunan içerikler geriye düşer. Konu Türkçe, yoksa İngilizce, o da yoksa var olan dildedir.
 
-Platform kartlarında Popüler dışında sıralama sekmeleri de vardır. Trend haftanın trend sırasıdır. Yeni, ilk çıkış ya da ilk yayın tarihine göredir (yeni sezon sayılmaz) ve en popüler 2000 içerik arasından seçilir. En iyi, oy sayısıyla ağırlıklandırılmış puana göredir. Yerli ve Yabancı yapımın kaynağına göre ayırır, Yerli yeni yerlilerin en yenileridir. Her sekmede en çok 500 içerik bulunur; az içerikli sekme gösterilmez.
+Platform kartlarında sıralama sekmeleri de vardır. Popüler, TMDB popülerliğine göredir. Trend haftanın trend sırasıdır. Yeni, ilk çıkış ya da ilk yayın tarihine göredir (yeni sezon sayılmaz) ve en popüler 2000 içerik arasından seçilir. En iyi, oy sayısıyla ağırlıklandırılmış puana göredir. Yerli ve Yabancı yapımın kaynağına göre ayırır, Yerli yeni yerlilerin en yenileridir. Her sekmede en çok 500 içerik bulunur; az içerikli sekme gösterilmez.
 
 ## Kurulum
 

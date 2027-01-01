@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { SIRALAMALAR, sekmeler, siralamalariYap } from "../src/siralama.mjs";
+import { SIRALAMALAR, sekmeler, siralamalariYap, trendleBaslat } from "../src/siralama.mjs";
 
 const oge = (tmdb, ek = {}) => ({ tmdb, tarih: "2020-01-01", puan: 7, oy: 100, yerli: false, ...ek });
 const yap = (ogeler, ek = {}) => siralamalariYap(ogeler, { trend: new Map(), bugun: "2027-01-01", ...ek });
@@ -8,7 +8,7 @@ const nolar = (liste) => liste.map((o) => o.tmdb);
 const dizi = (n, ek) => Array.from({ length: n }, (_, i) => oge(i, ek?.(i)));
 
 test("her ad her zaman vardır, girdi değişmez", () => {
-  assert.deepEqual(SIRALAMALAR, ["Trend", "Yeni", "En iyi", "Yerli", "Yerli yeni", "Yabancı"]);
+  assert.deepEqual(SIRALAMALAR, ["Popüler", "Trend", "Yeni", "En iyi", "Yerli", "Yerli yeni", "Yabancı"]);
   assert.deepEqual(yap([]), Object.fromEntries(SIRALAMALAR.map((ad) => [ad, []])));
   const girdi = [oge(1, { tarih: "2001-01-01", puan: 1 }), oge(2)];
   const kopya = structuredClone(girdi);
@@ -18,6 +18,12 @@ test("her ad her zaman vardır, girdi değişmez", () => {
 
 test("Trend trend sırasıyla, yalnız haritadakiler", () => {
   assert.deepEqual(nolar(yap([oge(1), oge(2), oge(3)], { trend: new Map([[3, 0], [9, 1], [1, 2]]) }).Trend), [3, 1]);
+});
+
+test("trendleBaslat: trendler başta, kalanlar girdi sırasında, kimse düşmez", () => {
+  const trend = new Map([[3, 0], [9, 1], [2, 2]]);
+  assert.deepEqual(nolar(trendleBaslat([oge(1), oge(2), oge(3), oge(4)], trend)), [3, 2, 1, 4]);
+  assert.deepEqual(nolar(trendleBaslat([oge(1), oge(2)], new Map())), [1, 2]);
 });
 
 test("Yeni: tarihe göre azalan, gelecek ve tarihsiz yok, eşitlikte girdi sırası", () => {
@@ -57,7 +63,8 @@ test("her liste en çok 500 öğedir", () => {
 test("sekmeler: en az 10 içerik; yerli sekmeleri yalnız iki taraf da doluysa", () => {
   const listeler = (sayilar) => Object.fromEntries(SIRALAMALAR.map((ad) => [ad, dizi(sayilar[ad] ?? 10)]));
   assert.deepEqual(sekmeler(listeler({})), SIRALAMALAR);
-  assert.deepEqual(sekmeler(listeler({ Trend: 9, "Yerli yeni": 9 })), ["Yeni", "En iyi", "Yerli", "Yabancı"]);
-  assert.deepEqual(sekmeler(listeler({ "Yabancı": 9 })), ["Trend", "Yeni", "En iyi"]);
-  assert.deepEqual(sekmeler(listeler({ Yerli: 9 })), ["Trend", "Yeni", "En iyi"]);
+  assert.deepEqual(sekmeler(listeler({ Trend: 9, "Yerli yeni": 9 })), ["Popüler", "Yeni", "En iyi", "Yerli", "Yabancı"]);
+  assert.deepEqual(sekmeler(listeler({ Trend: 0 })), ["Yeni", "En iyi", "Yerli", "Yerli yeni", "Yabancı"]);
+  assert.deepEqual(sekmeler(listeler({ "Yabancı": 9 })), ["Popüler", "Trend", "Yeni", "En iyi"]);
+  assert.deepEqual(sekmeler(listeler({ Yerli: 9 })), ["Popüler", "Trend", "Yeni", "En iyi"]);
 });

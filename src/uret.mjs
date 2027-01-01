@@ -15,7 +15,7 @@ import { kararVer, oncekiYayin } from "./koruma.mjs";
 import { manifestYap, metaYap, satirYaz, seriYaz, siralamaYaz } from "./yayin.mjs";
 import { koleksiyonlariYap } from "./koleksiyon.mjs";
 import { sayfaYap } from "./sayfa.mjs";
-import { SIRALAMALAR, sekmeler, siralamalariYap } from "./siralama.mjs";
+import { SIRALAMALAR, sekmeler, siralamalariYap, trendleBaslat } from "./siralama.mjs";
 
 // Platform satırlarının içerik kuralı değişince artırılır: o gece eski sayılarla kıyaslanıp eski liste korunmaz.
 const PLATFORM_KURALI = 3;
@@ -108,7 +108,8 @@ export async function uret({
   const gorunen = new Map(); // "type:platformId" -> gösterilecek sekmeler
   if (kartlar.length < AZ_SERI) notlar.push(`UYARI: Seri kartı: ${kartlar.length}`);
   for (const satir of satirlar) {
-    let metas = metalar(ogeler.get(satir));
+    const liste = ogeler.get(satir);
+    let metas = metalar(satir.grup === "platform" ? trendleBaslat(liste, trendler[satir.type]) : liste);
     const anahtarAdi = `${satir.type}:${satir.id}`;
     const yeni = metas.length;
     const kiyasla = durum.yayinlandi && (satir.grup !== "platform" || durum.platformKurali === PLATFORM_KURALI);
@@ -124,7 +125,7 @@ export async function uret({
     let siralamalar;
     if (satir.grup === "platform") {
       const eskiden = koru && durum.siralama === SIRALAMA_SURUMU;
-      const listeler = !eskiden && siralamalariYap(ogeler.get(satir), { trend: trendler[satir.type], bugun });
+      const listeler = !eskiden && siralamalariYap(liste, { trend: trendler[satir.type], bugun });
       siralamalar = {};
       for (const sira of SIRALAMALAR) {
         siralamalar[sira] = eskiden ? await onceki.satir(satir.type, satir.id, sira) : metalar(listeler[sira]);

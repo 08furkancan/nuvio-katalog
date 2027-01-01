@@ -314,26 +314,31 @@ test("ülkeler birleşir, konu tamamlanır, dil meta'ya sızmaz, platform satır
   assert.ok(notlar.includes("Netflix (film): 3 içerik"), notlar.join("\n"));
 });
 
-const ADLAR = ["Trend", "Yeni", "En iyi", "Yerli", "Yerli yeni", "Yabancı"];
+const ADLAR = ["Popüler", "Trend", "Yeni", "En iyi", "Yerli", "Yerli yeni", "Yabancı"];
 
-test("platform satırlarının altı sıralama dosyası yazılır, manifest ve koleksiyon yalnız dolu sekmeleri gösterir", async () => {
+test("platform satırlarının yedi sıralama dosyası yazılır, manifest ve koleksiyon yalnız dolu sekmeleri gösterir", async () => {
   const { cikti, durum } = await calistir({ tmdb: sahteTmdb(varsayilan(), { trend: aralik(1, 12).reverse() }) });
   for (const [type, id] of [["movie", "netflix"], ["series", "netflix"], ["movie", "exxen"], ["series", "exxen"]]) {
     for (const ad of ADLAR) await oku(cikti, `catalog/${type}/${id}/genre=${ad}.json`);
   }
   assert.deepEqual(await idler(cikti, "catalog/movie/netflix/genre=Trend.json"), aralik(1, 12).reverse().map((n) => `tt${n}`));
+  // Ana satır trendle başlar ve eksilmez; Popüler sekmesi popülerlik sırasını korur.
+  const ana = await idler(cikti, "catalog/movie/netflix.json");
+  assert.deepEqual(ana.slice(0, 13), [...aralik(1, 12).reverse(), 13].map((n) => `tt${n}`));
+  assert.equal((await idler(cikti, "catalog/movie/netflix/skip=100.json")).length, 50);
+  assert.deepEqual((await idler(cikti, "catalog/movie/netflix/genre=Popüler.json")).slice(0, 3), ["tt1", "tt2", "tt3"]);
   assert.deepEqual(await oku(cikti, "catalog/movie/netflix/genre=Yerli.json"), { metas: [] });
   assert.equal((await idler(cikti, "catalog/movie/netflix/genre=Yabancı&skip=100.json")).length, 50);
   assert.ok(!(await dosyalar(cikti)).some((y) => y.startsWith("catalog/movie/tur-korku/genre=")));
 
   const { catalogs } = await oku(cikti, "manifest.json");
   const secenek = (type, id) => catalogs.find((k) => k.type === type && k.id === id).extra.find((e) => e.name === "genre")?.options;
-  assert.deepEqual(secenek("movie", "netflix"), ["Trend", "Yeni"]);
+  assert.deepEqual(secenek("movie", "netflix"), ["Popüler", "Trend", "Yeni"]);
   assert.deepEqual(secenek("series", "netflix"), ["Yeni"]);
   assert.equal(secenek("movie", "tur-korku"), undefined);
   const [netflix] = (await oku(cikti, "koleksiyonlar.json"))[0].folders;
   assert.deepEqual(netflix.sources.map((s) => [s.type, s.genre]), [
-    ["movie", undefined], ["series", undefined], ["movie", "Trend"], ["movie", "Yeni"], ["series", "Yeni"],
+    ["movie", undefined], ["series", undefined], ["movie", "Popüler"], ["movie", "Trend"], ["movie", "Yeni"], ["series", "Yeni"],
   ]);
   assert.equal(durum.siralama, 1);
 });

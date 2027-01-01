@@ -1,5 +1,5 @@
-// Platform kartlarının ek sıralama sekmeleri: popüler sıradaki listeden altı ayrı liste kurar.
-export const SIRALAMALAR = ["Trend", "Yeni", "En iyi", "Yerli", "Yerli yeni", "Yabancı"];
+// Platform kartlarının ek sıralama sekmeleri: popüler sıradaki listeden yedi ayrı liste kurar.
+export const SIRALAMALAR = ["Popüler", "Trend", "Yeni", "En iyi", "Yerli", "Yerli yeni", "Yabancı"];
 
 const EN_COK = 500;
 // Yeni yalnız en popülerlerden seçilir: kimsenin bilmediği kayıtlar en üste yığılmasın.
@@ -19,10 +19,19 @@ const yeniler = (ogeler, bugun) => ogeler
   .slice(0, HAVUZ)
   .sort((a, b) => b.tarih.localeCompare(a.tarih));
 
+const trendler = (ogeler, trend) => ogeler
+  .filter((o) => trend.has(o.tmdb))
+  .sort((a, b) => trend.get(a.tmdb) - trend.get(b.tmdb));
+
+// Ana satır: haftanın trendleri başta, kalanlar popüler sırada. Hiçbir içerik düşmez.
+export const trendleBaslat = (ogeler, trend) =>
+  [...trendler(ogeler, trend), ...ogeler.filter((o) => !trend.has(o.tmdb))];
+
 export function siralamalariYap(ogeler, { trend, bugun }) {
   const yerliler = ogeler.filter((o) => o.yerli);
   const listeler = {
-    "Trend": ogeler.filter((o) => trend.has(o.tmdb)).sort((a, b) => trend.get(a.tmdb) - trend.get(b.tmdb)),
+    "Popüler": ogeler,
+    "Trend": trendler(ogeler, trend),
     "Yeni": yeniler(ogeler, bugun),
     "En iyi": ogeler.filter((o) => o.oy >= EN_AZ_OY).sort((a, b) => agirlikli(b) - agirlikli(a)),
     "Yerli": yerliler,
@@ -32,9 +41,12 @@ export function siralamalariYap(ogeler, { trend, bugun }) {
   return Object.fromEntries(SIRALAMALAR.map((ad) => [ad, listeler[ad].slice(0, EN_COK)]));
 }
 
-// Gösterilecek sekmeler. Yerli ayrımı iki taraf da doluysa anlamlıdır: yoksa Popüler'in kopyası olur.
+// Gösterilecek sekmeler. Kopya sekme gösterilmez: trendi olmayan platformda ana satır zaten popüler sıradadır,
+// tek taraflı platformda da yerli ayrımı bir şey değiştirmez.
 export function sekmeler(listeler) {
   const yeterli = (ad) => listeler[ad].length >= EN_AZ_ICERIK;
   const ayrim = yeterli("Yerli") && yeterli("Yabancı");
-  return SIRALAMALAR.filter((ad) => yeterli(ad) && (ayrim || !YERLI_SEKMELERI.includes(ad)));
+  return SIRALAMALAR.filter((ad) => yeterli(ad)
+    && (ad !== "Popüler" || listeler.Trend.length > 0)
+    && (ayrim || !YERLI_SEKMELERI.includes(ad)));
 }

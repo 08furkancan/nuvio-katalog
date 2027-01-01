@@ -11,7 +11,7 @@ const koleksiyon = (id, title, folders) =>
 
 const TURLER = ["movie", "series"];
 
-// Önce popüler (türsüz) kaynaklar, sonra her sıralamanın film ve dizi kaynağı.
+// Önce ana satırın (türsüz) kaynakları, sonra her sıralamanın film ve dizi kaynağı.
 function platformKaynaklari(id, siralamalar) {
   const kaynak = (type, genre) =>
     ({ provider: "addon", addonId: MANIFEST_KIMLIGI, type, catalogId: id, ...(genre && { genre }) });
