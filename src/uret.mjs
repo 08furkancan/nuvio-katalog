@@ -30,7 +30,7 @@ async function anahtarTara(kok, anahtar) {
 }
 
 export async function uret({
-  tmdb, getir, cikti, durum, siteKoku, bugun, anahtar,
+  tmdb, getir, cikti, durum, siteKoku, bugun, anahtar, bildir = () => {},
   platformlar = ayarPlatformlar, turler = ayarTurler, numaralar = ayarNumaralar,
 }) {
   const satirlar = satirlariKur(platformlar, turler, numaralar, bugun);
@@ -45,10 +45,11 @@ export async function uret({
   for (const satir of satirlar) {
     if (satir.grup !== "seri") ogeler.set(satir, await satiriCek(tmdb, satir, turAdlari[satir.type]));
   }
+  bildir(`Satırlar çekildi: ${ogeler.size}/${satirlar.length}`);
   if (![...ogeler.values()].some((o) => o.length)) throw new Error("Bütün satırlar boş döndü, yayın yapılmadı");
 
   // Yerliler önce çözülür: Cinemeta denetimi aynı içeriğin bütün satırlardaki kimliğini belirler.
-  const defter = kimlikDefteri({ tmdb, getir, eski: eskiKimlikler, bugun });
+  const defter = kimlikDefteri({ tmdb, getir, eski: eskiKimlikler, bugun, bildir });
   const topla = (yerli) => satirlar.filter((s) => s.yerli === yerli).flatMap((s) => ogeler.get(s) ?? []);
   const kimlikler = new Map(await defter.coz(topla(true), { yerli: true }));
   const coz = async (liste) => {
@@ -120,6 +121,7 @@ async function ana() {
       siteKoku: process.env.SITE_KOKU,
       bugun: new Date().toISOString().slice(0, 10),
       anahtar,
+      bildir: (satir) => console.log(satir),
     });
     await writeFile(durumYolu, `${JSON.stringify(durum, null, 2)}\n`);
     console.log(rapor);

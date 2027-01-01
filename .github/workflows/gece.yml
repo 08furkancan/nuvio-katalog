@@ -1,0 +1,70 @@
+# Listeleri her gece yeniden üretir ve yayınlar. Hata olursa son yayın olduğu gibi kalır.
+name: Gece güncellemesi
+
+on:
+  schedule:
+    - cron: "37 0 * * *" # Türkiye saatiyle 03:37
+  workflow_dispatch:
+
+concurrency:
+  group: gece
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+jobs:
+  guncelle:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    environment:
+      name: github-pages
+      url: ${{ steps.yayin.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+
+      - name: Testler
+        run: npm test
+
+      - id: sayfa
+        uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
+
+      - name: Listeleri üret
+        run: npm run uret
+        env:
+          TMDB_KEY: ${{ secrets.TMDB_KEY }}
+          SITE_KOKU: ${{ steps.sayfa.outputs.base_url }}
+
+      - name: Listeleri denetle
+        run: node araclar/denetle.mjs site
+
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        with:
+          path: site
+
+      - id: yayin
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
+
+      # Yalnızca yayın başarılıysa çalışır. Her geceki kayıt, GitHub'ın 60 gün
+      # hareketsiz depolarda zamanlanmış işi durdurmasını da önler.
+      - name: Durumu kaydet
+        run: |
+          node -e '
+            const fs = require("node:fs");
+            const durum = JSON.parse(fs.readFileSync("durum.json", "utf8"));
+            durum.yayinlandi = true;
+            durum.tarih = new Date().toISOString().slice(0, 10);
+            fs.writeFileSync("durum.json", JSON.stringify(durum, null, 2) + "\n");
+          '
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add durum.json
+          git diff --cached --quiet || git commit -m "Gece kaydı"
+          git pull --rebase
+          git push

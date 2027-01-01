@@ -3,6 +3,7 @@ const CINEMETA = "https://v3-cinemeta.strem.io/meta";
 const TMDB_SINIRI = 20;
 const CINEMETA_SINIRI = 10;
 const ZAMAN_ASIMI = 15000;
+const BILDIRIM_ARASI = 5000;
 const BOS_OMUR = 30;
 const DOLU_OMUR = 90;
 
@@ -22,7 +23,7 @@ function sinirla(sinir) {
   };
 }
 
-export function kimlikDefteri({ tmdb, getir, eski = {}, bugun }) {
+export function kimlikDefteri({ tmdb, getir, eski = {}, bugun, bildir = () => {} }) {
   const kayitlar = new Map(Object.entries(eski));
   const sorulan = new Map();
   const denetlenen = new Map();
@@ -78,11 +79,13 @@ export function kimlikDefteri({ tmdb, getir, eski = {}, bugun }) {
     // Sabit sayıda işçi aynı listeden çeker: bekleyen istek birikmez.
     const kalan = tekil.entries();
     let durdu = false;
+    let biten = 0;
     const isci = async () => {
       for (const [anahtar, oge] of kalan) {
         if (durdu) return;
         try {
           sonuc.set(anahtar, await kimlikBul(anahtar, oge, yerli));
+          if (++biten % BILDIRIM_ARASI === 0) bildir(`Kimlikler: ${biten}/${tekil.size}`);
         } catch (hata) {
           durdu = true;
           throw hata;

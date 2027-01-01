@@ -172,3 +172,11 @@ test("eşzamanlı istek sınırı: TMDB 20, Cinemeta 10", async () => {
   assert.equal(t.enCok, 20);
   assert.equal(c.enCok, 10);
 });
+
+test("uzun çözümlerde her 5000 içerikte ilerleme bildirilir", async () => {
+  const satirlar = [];
+  const eski = Object.fromEntries(Array.from({ length: 5001 }, (_, n) => [`movie:${n}`, { i: null, s: null, g: BUGUN }]));
+  const defter = defterAc({ eski, bildir: (satir) => satirlar.push(satir) });
+  await defter.coz(Array.from({ length: 5001 }, (_, n) => film(n)), { yerli: false });
+  assert.deepEqual(satirlar, ["Kimlikler: 5000/5001"]);
+});
