@@ -1,4 +1,5 @@
 import { MANIFEST_KIMLIGI, SERI_TURU } from "./yayin.mjs";
+import { SIRALAMALAR } from "./siralama.mjs";
 
 const PLATFORM_KOLEKSIYONLARI = [
   { id: "populer-platformlar", title: "Popüler Platformlar", yerli: false },
@@ -8,7 +9,19 @@ const PLATFORM_KOLEKSIYONLARI = [
 const koleksiyon = (id, title, folders) =>
   ({ id, title, pinToTop: true, viewMode: "TABBED_GRID", showAllTab: false, folders });
 
-function platformKarti(koleksiyonId, p, numaralar, siteKoku) {
+const TURLER = ["movie", "series"];
+
+// Önce popüler (türsüz) kaynaklar, sonra her sıralamanın film ve dizi kaynağı.
+function platformKaynaklari(id, siralamalar) {
+  const kaynak = (type, genre) =>
+    ({ provider: "addon", addonId: MANIFEST_KIMLIGI, type, catalogId: id, ...(genre && { genre }) });
+  const sirali = SIRALAMALAR.flatMap((ad) => TURLER
+    .filter((type) => siralamalar?.get(`${type}:${id}`)?.includes(ad))
+    .map((type) => kaynak(type, ad)));
+  return [...TURLER.map((type) => kaynak(type)), ...sirali];
+}
+
+function platformKarti(koleksiyonId, p, numaralar, siteKoku, siralamalar) {
   const logo = numaralar.logo?.[p.id];
   const kapak = siteKoku
     ? `${siteKoku.replace(/\/+$/, "")}/kart/${p.id}.jpg`
@@ -19,8 +32,7 @@ function platformKarti(koleksiyonId, p, numaralar, siteKoku) {
     ...(kapak && { coverImageUrl: kapak }),
     tileShape: "landscape",
     hideTitle: false,
-    sources: ["movie", "series"].map((type) =>
-      ({ provider: "addon", addonId: MANIFEST_KIMLIGI, type, catalogId: p.id })),
+    sources: platformKaynaklari(p.id, siralamalar),
   };
 }
 
@@ -33,9 +45,10 @@ const seriKarti = ({ no, ad, afis }) => ({
   sources: [{ provider: "addon", addonId: MANIFEST_KIMLIGI, type: "movie", catalogId: `seri-${no}`, genre: SERI_TURU }],
 });
 
-export function koleksiyonlariYap(platformlar, { numaralar, seriler = [], siteKoku }) {
+export function koleksiyonlariYap(platformlar, { numaralar, seriler = [], siteKoku, siralamalar }) {
   const liste = PLATFORM_KOLEKSIYONLARI.map(({ id, title, yerli }) => koleksiyon(id, title,
-    platformlar.filter((p) => p.yerli === yerli).map((p) => platformKarti(id, p, numaralar, siteKoku))));
+    platformlar.filter((p) => p.yerli === yerli)
+      .map((p) => platformKarti(id, p, numaralar, siteKoku, siralamalar))));
   if (seriler.length) liste.push(koleksiyon("film-serileri", "En İyi Film Serileri", seriler.map(seriKarti)));
   return liste;
 }

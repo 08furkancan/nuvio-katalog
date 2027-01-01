@@ -9,6 +9,7 @@ const ILK_YIL = 1950;
 const AYNI_ANDA_SORGU = 8;
 const AYNI_ANDA_KONU = 20;
 const KONU_BILDIRIM = 5000;
+const TREND_SAYFA_SINIRI = 100;
 
 const TIPLER = {
   movie: { yol: "movie", ad: "title", ozgunAd: "original_title", tarih: "release_date", suzgec: "primary_release_date" },
@@ -48,6 +49,10 @@ export function ogeyeCevir(tr, en, type, turAdlari) {
     yil: Number(tr[tip.tarih]?.slice(0, 4)) || null,
     turler: (tr.genre_ids ?? []).flatMap((no) => turAdlari.get(no) ?? []),
     pop: tr.popularity ?? 0,
+    tarih: tr[tip.tarih] || null,
+    puan: tr.vote_average ?? 0,
+    oy: tr.vote_count ?? 0,
+    yerli: tr.original_language === "tr" || Boolean(tr.origin_country?.includes("TR")),
   };
 }
 
@@ -68,6 +73,26 @@ export async function bolgeleriAl(tmdb) {
     return new Map(yanit.results.map((y) => [y.provider_id, Object.keys(y.display_priorities ?? {})]));
   };
   return { movie: await al("movie"), series: await al("series") };
+}
+
+// Haftanın trendleri: tmdbNo -> sıra.
+export async function trendAl(tmdb, type) {
+  const yol = `/trending/${TIPLER[type].yol}/week`;
+  const al = async (page) => {
+    const yanit = await tmdb.al(yol, { page });
+    if (!yanit?.results) throw new Error(`TMDB sayfa alınamadı: ${yol} sayfa ${page}`);
+    return yanit;
+  };
+  const ilk = await al(1);
+  const sayfalar = [ilk];
+  const son = Math.min(ilk.total_pages ?? 1, TREND_SAYFA_SINIRI);
+  for (let sira = 2; sira <= son; sira += AYNI_ANDA) {
+    const adet = Math.min(AYNI_ANDA, son - sira + 1);
+    sayfalar.push(...await Promise.all(Array.from({ length: adet }, (_, i) => al(sira + i))));
+  }
+  const siralar = new Map();
+  for (const { id } of sayfalar.flatMap((s) => s.results)) if (!siralar.has(id)) siralar.set(id, siralar.size);
+  return siralar;
 }
 
 async function sayfaAl(tmdb, type, sorgu, page, language) {

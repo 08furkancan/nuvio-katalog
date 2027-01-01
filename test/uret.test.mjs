@@ -37,13 +37,14 @@ const varsayilan = () => ({
   "movie:tur-korku": aralik(4000, 25), "series:tur-korku": aralik(5000, 25),
 });
 
-function sahteTmdb(satirlar, { adlar = {}, seriler = {} } = {}) {
+function sahteTmdb(satirlar, { adlar = {}, seriler = {}, trend = [] } = {}) {
   return {
     al: async (yol, p = {}) => {
       if (yol.startsWith("/watch/providers/")) {
         return { results: [8, 500].map((no) => ({ provider_id: no, display_priorities: { TR: 1 } })) };
       }
       if (yol.startsWith("/genre/")) return { genres: [] };
+      if (yol.startsWith("/trending/")) return { results: trend.map((id) => ({ id })), total_pages: 1 };
       if (yol.startsWith("/discover/")) {
         const type = yol.endsWith("movie") ? "movie" : "series";
         const id = { 8: "netflix", 500: "exxen" }[p.with_watch_providers] ?? "tur-korku";
@@ -70,7 +71,7 @@ function sahteGetir({ yayin, yok = [] } = {}) {
     cagrilar.push(url);
     if (url.startsWith(SITE)) {
       try {
-        return new Response(await readFile(join(yayin, url.slice(SITE.length + 1)), "utf8"));
+        return new Response(await readFile(join(yayin, decodeURIComponent(url.slice(SITE.length + 1))), "utf8"));
       } catch {
         return new Response("yok", { status: 404 });
       }
@@ -311,4 +312,57 @@ test("ülkeler birleşir, konu tamamlanır, dil meta'ya sızmaz, platform satır
   assert.deepEqual(metas.map((m) => [m.id, m.description]), [["tt1", "Konu"], ["tt2", "Konu"], ["tt3", "Arasuji"]]);
   assert.ok(metas.every((m) => !("dil" in m)));
   assert.ok(notlar.includes("Netflix (film): 3 içerik"), notlar.join("\n"));
+});
+
+const ADLAR = ["Trend", "Yeni", "En iyi", "Yerli", "Yerli yeni", "Yabancı"];
+
+test("platform satırlarının altı sıralama dosyası yazılır, manifest ve koleksiyon yalnız dolu sekmeleri gösterir", async () => {
+  const { cikti, durum } = await calistir({ tmdb: sahteTmdb(varsayilan(), { trend: aralik(1, 12).reverse() }) });
+  for (const [type, id] of [["movie", "netflix"], ["series", "netflix"], ["movie", "exxen"], ["series", "exxen"]]) {
+    for (const ad of ADLAR) await oku(cikti, `catalog/${type}/${id}/genre=${ad}.json`);
+  }
+  assert.deepEqual(await idler(cikti, "catalog/movie/netflix/genre=Trend.json"), aralik(1, 12).reverse().map((n) => `tt${n}`));
+  assert.deepEqual(await oku(cikti, "catalog/movie/netflix/genre=Yerli.json"), { metas: [] });
+  assert.equal((await idler(cikti, "catalog/movie/netflix/genre=Yabancı&skip=100.json")).length, 50);
+  assert.ok(!(await dosyalar(cikti)).some((y) => y.startsWith("catalog/movie/tur-korku/genre=")));
+
+  const { catalogs } = await oku(cikti, "manifest.json");
+  const secenek = (type, id) => catalogs.find((k) => k.type === type && k.id === id).extra.find((e) => e.name === "genre")?.options;
+  assert.deepEqual(secenek("movie", "netflix"), ["Trend", "Yeni"]);
+  assert.deepEqual(secenek("series", "netflix"), ["Yeni"]);
+  assert.equal(secenek("movie", "tur-korku"), undefined);
+  const [netflix] = (await oku(cikti, "koleksiyonlar.json"))[0].folders;
+  assert.deepEqual(netflix.sources.map((s) => [s.type, s.genre]), [
+    ["movie", undefined], ["series", undefined], ["movie", "Trend"], ["movie", "Yeni"], ["series", "Yeni"],
+  ]);
+  assert.equal(durum.siralama, 1);
+});
+
+test("korunan satırda sıralamalar: eski yayında varsa oradan gelir, yoksa yeni listeden kurulur", async () => {
+  const ilk = await calistir({ tmdb: sahteTmdb(varsayilan(), { trend: aralik(1, 12) }) });
+  const kucuk = sahteTmdb({ ...varsayilan(), "movie:netflix": [1, 2] });
+
+  const eskiden = await calistir({
+    tmdb: kucuk, durum: { ...ilk.durum, yayinlandi: true }, getir: sahteGetir({ yayin: ilk.cikti }),
+  });
+  for (const ad of ADLAR) {
+    const yol = `catalog/movie/netflix/genre=${ad}.json`;
+    assert.deepEqual(await oku(eskiden.cikti, yol), await oku(ilk.cikti, yol), ad);
+  }
+  assert.deepEqual(await oku(eskiden.cikti, "catalog/movie/netflix/genre=Yabancı&skip=100.json"),
+    await oku(ilk.cikti, "catalog/movie/netflix/genre=Yabancı&skip=100.json"));
+
+  const { siralama, ...surumsuz } = ilk.durum;
+  const getir = sahteGetir({ yayin: ilk.cikti });
+  const yeniden = await calistir({ tmdb: kucuk, durum: { ...surumsuz, yayinlandi: true }, getir });
+  assert.deepEqual(await idler(yeniden.cikti, "catalog/movie/netflix/genre=Yeni.json"), ["tt1", "tt2"]);
+  assert.equal((await idler(yeniden.cikti, "catalog/movie/netflix.json")).length, 100);
+  assert.ok(!getir.cagrilar.some((a) => a.includes("genre=")));
+  assert.equal(yeniden.durum.siralama, 1);
+});
+
+test("trend listesi alınamazsa uret reddeder", async () => {
+  const temel = sahteTmdb(varsayilan());
+  const tmdb = { al: async (yol, p) => (yol.startsWith("/trending/tv") ? null : temel.al(yol, p)) };
+  await assert.rejects(calistir({ tmdb }), /trending\/tv/);
 });

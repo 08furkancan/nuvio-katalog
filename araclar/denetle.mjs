@@ -10,8 +10,10 @@ const ZAMAN_ASIMI = 20_000;
 const AZ_ICERIK = 20;
 const ORNEK_SAYISI = 5;
 
+const uzakMi = (kok) => /^https?:\/\//i.test(kok);
+
 function okuyucu(kok, getir) {
-  const adres = /^https?:\/\//i.test(kok) ? kok.replace(/\/+$/, "") : null;
+  const adres = uzakMi(kok) ? kok.replace(/\/+$/, "") : null;
   return async (yol) => {
     if (!adres) return JSON.parse(await readFile(join(kok, yol), "utf8"));
     const yanit = await getir(`${adres}/${yol}`, { signal: AbortSignal.timeout(ZAMAN_ASIMI) });
@@ -33,14 +35,20 @@ function rastgele(liste, adet) {
 
 const zorunluTur = (katalog) => katalog?.extra?.some((e) => e.name === "genre" && e.isRequired) ? SERI_TURU : null;
 
+const secenekler = (katalog) =>
+  katalog?.extra?.find((e) => e.name === "genre" && !e.isRequired)?.options ?? [];
+
 // Satırı boş sayfaya kadar gezer (zorunlu türlü katalog tek sayfadır); öğe hatalarını ekler, kimlikleri döndürür.
-async function satirDenetle(oku, katalog, ad, hatalar) {
+// secenek: satırın sıralama sekmesi, adreste kullanılacağı biçimde.
+async function satirDenetle(oku, katalog, ad, hatalar, secenek) {
   const { type, id } = katalog;
   const tur = zorunluTur(katalog);
   const kimlikler = new Set();
   const yinelenen = new Set();
   let sayi = 0;
-  let yol = tur ? `catalog/${type}/${id}/genre=${tur}.json` : `catalog/${type}/${id}.json`;
+  const ek = secenek ? `genre=${secenek}&` : "";
+  const ilkTur = tur ?? secenek;
+  let yol = ilkTur ? `catalog/${type}/${id}/genre=${ilkTur}.json` : `catalog/${type}/${id}.json`;
   for (;;) {
     let metas;
     try {
@@ -70,7 +78,7 @@ async function satirDenetle(oku, katalog, ad, hatalar) {
       }
     }
     if (tur) return { sayi, kimlikler, tam: true };
-    yol = `catalog/${type}/${id}/skip=${sayi}.json`;
+    yol = `catalog/${type}/${id}/${ek}skip=${sayi}.json`;
   }
 }
 
@@ -97,6 +105,8 @@ export async function denetle({ kok, getir }) {
   const hatalar = [];
   const uyarilar = [];
   const oku = okuyucu(kok, getir);
+  // Diskte ad olduğu gibidir, adreste kodlanır.
+  const kodla = uzakMi(kok) ? encodeURIComponent : String;
 
   let kataloglar;
   try {
@@ -115,6 +125,9 @@ export async function denetle({ kok, getir }) {
     if (tam && sayi < AZ_ICERIK && !zorunluTur(katalog)) uyarilar.push(`${ad}: ${sayi} içerik`);
     const ttler = [...kimlikler].filter((k) => /^tt\d+$/.test(k));
     for (const tt of rastgele(ttler, ORNEK_SAYISI)) ornekler.set(`${katalog.type}/${tt}`, ad);
+    for (const secenek of secenekler(katalog)) {
+      await satirDenetle(oku, katalog, `${ad} ${secenek}`, hatalar, kodla(secenek));
+    }
   }
   await cinemetaDenetle(ornekler, getir, uyarilar);
   return { hatalar, uyarilar };

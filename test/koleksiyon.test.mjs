@@ -99,3 +99,16 @@ test("her platformun kart resmi vardır ve JPEG'dir", () => {
     assert.deepEqual([...readFileSync(yol).subarray(0, 3)], [0xff, 0xd8, 0xff], id);
   }
 });
+
+test("sıralama kaynakları: önce türsüz film ve dizi, sonra sekme sırasıyla film, dizi", () => {
+  const siralamalar = new Map([["movie:netflix", ["Yeni", "Trend"]], ["series:netflix", ["Yeni"]], ["series:exxen", ["En iyi"]]]);
+  const [populer, yerli] = yap({ siralamalar });
+  const ozet = (kart) => kart.sources.map((s) => [s.type, s.catalogId, s.genre]);
+  assert.deepEqual(ozet(populer.folders[0]), [
+    ["movie", "netflix", undefined], ["series", "netflix", undefined],
+    ["movie", "netflix", "Trend"], ["movie", "netflix", "Yeni"], ["series", "netflix", "Yeni"],
+  ]);
+  assert.deepEqual(populer.folders[1], yap()[0].folders[1]);
+  assert.deepEqual(yerli.folders[0].sources.at(-1),
+    { provider: "addon", addonId: "nuvio.katalog.tr", type: "series", catalogId: "exxen", genre: "En iyi" });
+});

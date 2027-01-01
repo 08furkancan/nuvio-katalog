@@ -79,3 +79,17 @@ test("yayinlandi false iken önceki yayın aranmaz", async () => {
   assert.deepEqual(await onceki.satir("movie", "netflix"), []);
   assert.equal(site.cagrilar.length, 0);
 });
+
+test("sıralama sekmesi kodlanmış genre adreslerinden sonuna kadar okunur", async () => {
+  const hepsi = meta(150);
+  const site = sahteSite({
+    "catalog/movie/netflix/genre=Yerli%20yeni.json": { metas: hepsi.slice(0, 100) },
+    "catalog/movie/netflix/genre=Yerli%20yeni&skip=100.json": { metas: hepsi.slice(100) },
+    "catalog/movie/netflix/genre=Yerli%20yeni&skip=150.json": { metas: [] },
+    "catalog/movie/netflix/genre=Yabanc%C4%B1.json": { metas: [] },
+  });
+  const onceki = oncekiYayin({ kok: KOK, yayinlandi: true, getir: site.getir });
+  assert.deepEqual(await onceki.satir("movie", "netflix", "Yerli yeni"), hepsi);
+  assert.deepEqual(await onceki.satir("movie", "netflix", "Yabancı"), []);
+  await assert.rejects(onceki.satir("movie", "netflix", "Trend"), /genre=Trend/);
+});

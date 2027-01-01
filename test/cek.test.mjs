@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { satiriCek, ogeyeCevir, turAdlariniAl, bolgeleriAl, konulariTamamla } from "../src/cek.mjs";
+import { satiriCek, ogeyeCevir, turAdlariniAl, bolgeleriAl, konulariTamamla, trendAl } from "../src/cek.mjs";
 
 const film = (id, ek = {}) => ({
   id, title: `Film ${id}`, original_title: `Original ${id}`, original_language: "en",
@@ -188,7 +188,7 @@ test("ogeyeCevir alanları: dizi, tür adları, yıl, arka, konu kesme", () => {
   }, undefined, "series", turAdlari);
   assert.deepEqual({ ...oge, konu: undefined }, {
     tmdb: 7, type: "series", dil: "en", ad: "Dizi", afis: "https://image.tmdb.org/t/p/w342/p.jpg",
-    arka: null, konu: undefined, yil: null, turler: ["Korku"], pop: 3,
+    arka: null, konu: undefined, yil: null, turler: ["Korku"], pop: 3, tarih: null, puan: 0, oy: 0, yerli: false,
   });
   assert.ok(oge.konu.length <= 400);
   assert.ok(oge.konu.endsWith("sözcük…"));
@@ -306,4 +306,41 @@ test("konulariTamamla 20 eşzamanlı yürür ve her 5000'de bildirir", async () 
   await konulariTamamla(tmdb, Array.from({ length: 5001 }, (_, i) => konusuz(i)), (n) => notlar.push(n));
   assert.equal(enFazla, 20);
   assert.deepEqual(notlar, ["Konular: 5000/5001"]);
+});
+
+test("ogeyeCevir sıralama alanları: tarih, puan, oy, yerli", () => {
+  const al = (ek) => {
+    const o = ogeyeCevir(film(1, ek), undefined, "movie", turAdlari);
+    return [o.tarih, o.puan, o.oy, o.yerli];
+  };
+  assert.deepEqual(al({ vote_average: 7.5, vote_count: 12 }), ["2020-05-01", 7.5, 12, false]);
+  assert.deepEqual(al({ release_date: "", original_language: "tr" }), [null, 0, 0, true]);
+  assert.equal(al({ origin_country: ["DE", "TR"] })[3], true);
+  assert.equal(al({ origin_country: ["DE"] })[3], false);
+});
+
+test("trendAl sırayı korur, yinelenende ilk sıra kalır, 100 sayfada ve 10 eşzamanlıda durur", async () => {
+  let calisan = 0;
+  let enCok = 0;
+  const tmdb = sahte(async (p) => {
+    enCok = Math.max(enCok, ++calisan);
+    await new Promise((coz) => setImmediate(coz));
+    calisan--;
+    return sayfa([{ id: p.page }, { id: 1 }], 500);
+  });
+  const sonuc = await trendAl(tmdb, "series");
+  assert.deepEqual([...sonuc], Array.from({ length: 100 }, (_, i) => [i + 1, i]));
+  assert.equal(tmdb.cagrilar.length, 100);
+  assert.deepEqual(tmdb.cagrilar[0], { yol: "/trending/tv/week", page: 1 });
+  assert.equal(enCok, 10);
+});
+
+test("trendAl az sayfada durur, results'sız sayfada hata atar", async () => {
+  const az = sahte((p) => sayfa([{ id: 10 * p.page }], 2));
+  assert.deepEqual([...(await trendAl(az, "movie")).keys()], [10, 20]);
+  assert.equal(az.cagrilar.length, 2);
+  for (const kotu of [null, { total_pages: 3 }]) {
+    const tmdb = sahte((p) => (p.page === 2 ? kotu : sayfa([{ id: 1 }], 3)));
+    await assert.rejects(trendAl(tmdb, "movie"), /sayfa 2/);
+  }
 });

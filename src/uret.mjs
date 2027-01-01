@@ -8,16 +8,19 @@ import { turler as ayarTurler } from "../ayar/turler.mjs";
 import ayarNumaralar from "../ayar/numaralar.json" with { type: "json" };
 import { tmdbIstemcisi } from "./tmdb.mjs";
 import { satirlariKur } from "./satirlar.mjs";
-import { bolgeleriAl, konulariTamamla, satiriCek, turAdlariniAl } from "./cek.mjs";
+import { bolgeleriAl, konulariTamamla, satiriCek, trendAl, turAdlariniAl } from "./cek.mjs";
 import { kimlikDefteri } from "./kimlik.mjs";
 import { serileriCek } from "./seriler.mjs";
 import { kararVer, oncekiYayin } from "./koruma.mjs";
-import { manifestYap, metaYap, satirYaz, seriYaz } from "./yayin.mjs";
+import { manifestYap, metaYap, satirYaz, seriYaz, siralamaYaz } from "./yayin.mjs";
 import { koleksiyonlariYap } from "./koleksiyon.mjs";
 import { sayfaYap } from "./sayfa.mjs";
+import { SIRALAMALAR, sekmeler, siralamalariYap } from "./siralama.mjs";
 
 // Platform satırlarının içerik kuralı değişince artırılır: o gece eski sayılarla kıyaslanıp eski liste korunmaz.
 const PLATFORM_KURALI = 3;
+// Sıralama dosyalarının kuralı: eski yayında bu sürüm yoksa korunan satırın sekmeleri okunmaz, yeniden kurulur.
+const SIRALAMA_SURUMU = 1;
 const AZ_ICERIK = 20;
 const AZ_SERI = 20;
 const KART_KLASORU = fileURLToPath(new URL("../ayar/kart", import.meta.url));
@@ -46,6 +49,7 @@ export async function uret({
     movie: await turAdlariniAl(tmdb, "movie"),
     series: await turAdlariniAl(tmdb, "series"),
   };
+  const trendler = { movie: await trendAl(tmdb, "movie"), series: await trendAl(tmdb, "series") };
   const ogeler = new Map();
   const bellek = new Map();
   const kapsamlar = new Map();
@@ -101,6 +105,7 @@ export async function uret({
   const yayin = [];
   const kayitlar = {};
   const notlar = [];
+  const gorunen = new Map(); // "type:platformId" -> gösterilecek sekmeler
   if (kartlar.length < AZ_SERI) notlar.push(`UYARI: Seri kartı: ${kartlar.length}`);
   for (const satir of satirlar) {
     let metas = metalar(ogeler.get(satir));
@@ -115,18 +120,33 @@ export async function uret({
     }
     if (metas.length < AZ_ICERIK) notlar.push(`UYARI: ${ad}: ${metas.length} içerik`);
     kayitlar[anahtarAdi] = kayit;
-    yayin.push({ satir, metas });
+    // Sekme dosyaları boş olsa da her gece yazılır: eski koleksiyon metni 404 almasın.
+    let siralamalar;
+    if (satir.grup === "platform") {
+      const eskiden = koru && durum.siralama === SIRALAMA_SURUMU;
+      const listeler = !eskiden && siralamalariYap(ogeler.get(satir), { trend: trendler[satir.type], bugun });
+      siralamalar = {};
+      for (const sira of SIRALAMALAR) {
+        siralamalar[sira] = eskiden ? await onceki.satir(satir.type, satir.id, sira) : metalar(listeler[sira]);
+      }
+      gorunen.set(anahtarAdi, sekmeler(siralamalar));
+    }
+    yayin.push({ satir, metas, siralamalar });
   }
 
   await rm(cikti, { recursive: true, force: true });
   await mkdir(join(cikti, "durum"), { recursive: true });
   const yaz = (yol, metin) => writeFile(join(cikti, yol), metin);
-  for (const { satir, metas } of yayin) await satirYaz(cikti, satir, metas);
+  for (const { satir, metas, siralamalar } of yayin) {
+    await satirYaz(cikti, satir, metas);
+    for (const [sira, liste] of Object.entries(siralamalar ?? {})) await siralamaYaz(cikti, satir, sira, liste);
+  }
   for (const seri of seriler) await seriYaz(cikti, seri.no, metalar(seri.filmler));
-  await yaz("manifest.json", JSON.stringify(manifestYap(satirlar, seriler)));
+  const katalogSatirlari = satirlar.map((s) => ({ ...s, siralamalar: gorunen.get(`${s.type}:${s.id}`) }));
+  await yaz("manifest.json", JSON.stringify(manifestYap(katalogSatirlari, seriler)));
   await yaz("durum/kimlikler.json", JSON.stringify(defter.disaAktar()));
   const koleksiyonJson = JSON.stringify(
-    koleksiyonlariYap(platformlar, { numaralar, seriler: kartlar, siteKoku }), null, 2);
+    koleksiyonlariYap(platformlar, { numaralar, seriler: kartlar, siteKoku, siralamalar: gorunen }), null, 2);
   await yaz("koleksiyonlar.json", koleksiyonJson);
   await yaz("index.html", sayfaYap({ koleksiyonJson, guncelleme: bugun }));
   await cp(KART_KLASORU, join(cikti, "kart"), { recursive: true });
@@ -136,7 +156,12 @@ export async function uret({
   const rapor = [`${bugun}: ${yayin.length} satır, ${toplam} içerik`, `${kartlar.length} seri kartı`, ...notlar].map((s) => `- ${s}`).join("\n");
   // Yayınlanmış numara listeden düşmez: o gece çekilemese de sonra yeniden denenir.
   const yayinlanan = [...new Set([...sabit, ...seriler.map((s) => s.no)])].sort((a, b) => a - b);
-  return { durum: { ...durum, platformKurali: PLATFORM_KURALI, satirlar: kayitlar, seriler: yayinlanan }, rapor };
+  return {
+    durum: {
+      ...durum, platformKurali: PLATFORM_KURALI, siralama: SIRALAMA_SURUMU, satirlar: kayitlar, seriler: yayinlanan,
+    },
+    rapor,
+  };
 }
 
 async function ana() {

@@ -25,7 +25,10 @@ export function manifestYap(satirlar, seriler = []) {
     types: ["movie", "series"],
     idPrefixes: ["tt", "tmdb:"],
     catalogs: [
-      ...satirlar.map((s) => ({ type: s.type, id: s.id, name: s.ad, extra: [{ name: "skip" }] })),
+      ...satirlar.map((s) => ({
+        type: s.type, id: s.id, name: s.ad,
+        extra: [{ name: "skip" }, ...(s.siralamalar?.length ? [{ name: "genre", options: s.siralamalar }] : [])],
+      })),
       // Zorunlu tür ve showInHome: seri katalogları ana sayfada satır olmaz.
       // Zorunlu arama: Nuvio yoksa her seriyi Keşfet listesine de ekler. Kart yalnız türle açılır.
       ...seriler.map((s) => ({
@@ -36,22 +39,34 @@ export function manifestYap(satirlar, seriler = []) {
   };
 }
 
+const sayfaYaz = (yol, metas) => writeFile(yol, JSON.stringify({ metas }));
+
 // Ana dosya, sonraki sayfalar ve sonda boş bir sayfa: Nuvio son istekte 404 almasın.
+async function sayfalariYaz(metas, anaYol, ekYolu) {
+  await sayfaYaz(anaYol, metas.slice(0, SAYFA_BOYU));
+  if (!metas.length) return;
+
+  for (let i = SAYFA_BOYU; i < metas.length; i += SAYFA_BOYU) {
+    await sayfaYaz(ekYolu(i), metas.slice(i, i + SAYFA_BOYU));
+  }
+  await sayfaYaz(ekYolu(metas.length), []);
+}
+
 export async function satirYaz(kok, satir, metas) {
   const klasor = join(kok, "catalog", satir.type);
   const ekler = join(klasor, satir.id);
   await rm(ekler, { recursive: true, force: true });
   await mkdir(klasor, { recursive: true });
 
-  const yaz = (yol, dilim) => writeFile(yol, JSON.stringify({ metas: dilim }));
-  await yaz(join(klasor, `${satir.id}.json`), metas.slice(0, SAYFA_BOYU));
-  if (!metas.length) return;
+  if (metas.length) await mkdir(ekler);
+  await sayfalariYaz(metas, join(klasor, `${satir.id}.json`), (i) => join(ekler, `skip=${i}.json`));
+}
 
-  await mkdir(ekler);
-  for (let i = SAYFA_BOYU; i < metas.length; i += SAYFA_BOYU) {
-    await yaz(join(ekler, `skip=${i}.json`), metas.slice(i, i + SAYFA_BOYU));
-  }
-  await yaz(join(ekler, `skip=${metas.length}.json`), []);
+// Sıralama sekmesi Nuvio'da tür adresidir. satirYaz'dan sonra çağrılır: o, klasörü siler.
+export async function siralamaYaz(kok, satir, ad, metas) {
+  const klasor = join(kok, "catalog", satir.type, satir.id);
+  await mkdir(klasor, { recursive: true });
+  await sayfalariYaz(metas, join(klasor, `genre=${ad}.json`), (i) => join(klasor, `genre=${ad}&skip=${i}.json`));
 }
 
 // Seri tek sayfadır; Nuvio tür adresini ister.

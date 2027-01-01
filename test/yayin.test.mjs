@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { mkdtemp, readFile, rm, access } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { metaYap, manifestYap, satirYaz, seriYaz, MANIFEST_KIMLIGI } from "../src/yayin.mjs";
+import { metaYap, manifestYap, satirYaz, seriYaz, siralamaYaz, MANIFEST_KIMLIGI } from "../src/yayin.mjs";
 
 const satir = { id: "netflix", ad: "Netflix", type: "movie" };
 const metalar = (n) => Array.from({ length: n }, (_, i) => ({ id: `tt${i}`, type: "movie", name: `F${i}`, poster: "p" }));
@@ -105,4 +105,25 @@ test("manifest: seriler satırlardan sonra, ana sayfada görünmeyen zorunlu tü
     type: "movie", id: "seri-9", name: "Seri Dokuz", showInHome: false,
     extra: [{ name: "search", isRequired: true }, { name: "genre", isRequired: true }],
   });
+});
+
+test("sıralama: genre dosyaları sayfalanır, sonda boş sayfa vardır; boş listede tek boş dosya", async (t) => {
+  const kok = await kokAc(t);
+  const hepsi = metalar(150);
+  await satirYaz(kok, satir, []);
+  await siralamaYaz(kok, satir, "Yerli yeni", hepsi);
+  await siralamaYaz(kok, satir, "Yabancı", []);
+  const a = (await oku(kok, "netflix", "genre=Yerli yeni.json")).metas;
+  const b = (await oku(kok, "netflix", "genre=Yerli yeni&skip=100.json")).metas;
+  assert.deepEqual([a.length, b.length], [100, 50]);
+  assert.deepEqual([...a, ...b], hepsi);
+  assert.deepEqual(await oku(kok, "netflix", "genre=Yerli yeni&skip=150.json"), { metas: [] });
+  assert.deepEqual(await oku(kok, "netflix", "genre=Yabancı.json"), { metas: [] });
+  await yok(kok, "netflix", "genre=Yabancı&skip=0.json");
+});
+
+test("manifest: sıralaması olan satıra isteğe bağlı genre eklenir, boş dizi eklemez", () => {
+  const [dolu, bos] = manifestYap([{ ...satir, siralamalar: ["Trend", "Yeni"] }, { ...satir, siralamalar: [] }]).catalogs;
+  assert.deepEqual(dolu.extra, [{ name: "skip" }, { name: "genre", options: ["Trend", "Yeni"] }]);
+  assert.deepEqual(bos.extra, [{ name: "skip" }]);
 });

@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { denetle } from "../araclar/denetle.mjs";
-import { manifestYap, satirYaz, seriYaz } from "../src/yayin.mjs";
+import { manifestYap, satirYaz, seriYaz, siralamaYaz } from "../src/yayin.mjs";
 
 const ADRES = "https://ornek.test/katalog";
 const CINEMETA = "https://v3-cinemeta.strem.io/meta/";
@@ -176,4 +176,32 @@ test("komut hata varsa 1, yoksa 0 ile çıkar", async (t) => {
   const sonuc = await calistir();
   assert.equal(sonuc.kod, 1);
   assert.match(sonuc.stdout, /HATA: .*netflix\.json[\s\S]*1 hata, 0 uyarı/);
+});
+
+test("sıralama seçenekleri sonuna kadar denetlenir: az içerik uyarısı ve Cinemeta örneklemesi yoktur", async (t) => {
+  const bilgi = { ...satirBilgisi("netflix"), siralamalar: ["Yerli yeni", "Yabancı"] };
+  const kok = await siteKur(t, [[bilgi, metalar(20)]]);
+  await siralamaYaz(kok, bilgi, "Yerli yeni", metalar(3, { ilk: 500 }));
+  await siralamaYaz(kok, bilgi, "Yabancı", metalar(150));
+  const yerel = sahteGetir();
+  assert.deepEqual(await denetle({ kok, getir: yerel.getir }), { hatalar: [], uyarilar: [] });
+  assert.ok(!yerel.sorulan().some((a) => /tt50\d\./.test(a)));
+  const uzak = sahteGetir();
+  const getir = async (adres) => {
+    if (String(adres).startsWith(CINEMETA)) return uzak.getir(adres);
+    uzak.cagrilar.push(String(adres));
+    return new Response(await readFile(join(kok, decodeURIComponent(String(adres).slice(ADRES.length + 1)))));
+  };
+  assert.deepEqual(await denetle({ kok: ADRES, getir }), { hatalar: [], uyarilar: [] });
+  assert.ok(uzak.cagrilar.includes(`${ADRES}/catalog/movie/netflix/genre=Yerli%20yeni.json`));
+  assert.ok(uzak.cagrilar.includes(`${ADRES}/catalog/movie/netflix/genre=Yabanc%C4%B1&skip=150.json`));
+
+  const yanlis = metalar(150);
+  yanlis[120].type = "series";
+  await siralamaYaz(kok, bilgi, "Yabancı", yanlis);
+  await rm(join(kok, "catalog/movie/netflix/genre=Yerli yeni.json"));
+  const { hatalar } = await denetle({ kok, getir: sahteGetir().getir });
+  assert.equal(hatalar.length, 2);
+  icerir(hatalar, "Satır netflix (movie) Yabancı", "tt120", "tür");
+  icerir(hatalar, "Satır netflix (movie) Yerli yeni", "dosya yok");
 });

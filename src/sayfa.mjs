@@ -60,7 +60,7 @@ ${dugme("cinemeta", "Cinemeta linkini kopyala")}
 <section>
 <p class="uyari">Bu işlem mevcut koleksiyonlarının yerine geçer. Varsa önce dışa aktar.</p>
 <h2>4. Platform ve seri kartları (İsteğe bağlı)</h2>
-<p>Ana sayfada <strong>Popüler Platformlar</strong>, <strong>Yerli Platformlar</strong> ve <strong>En İyi Film Serileri</strong> kartlarını istiyorsan metni kopyala, Nuvio'da <strong>Koleksiyonlar</strong> bölümüne yapıştır. Kartların içi kendiliğinden güncellenir; yeni eklenen serilerin kartını görmek için metni yeniden kopyalamak gerekir.</p>
+<p>Ana sayfada <strong>Popüler Platformlar</strong>, <strong>Yerli Platformlar</strong> ve <strong>En İyi Film Serileri</strong> kartlarını istiyorsan metni kopyala, Nuvio'da <strong>Koleksiyonlar</strong> bölümüne yapıştır. Kartların içi kendiliğinden güncellenir; yeni eklenen serilerin kartını görmek için metni yeniden kopyalamak gerekir. Platform kartlarının içinde Popüler dışında Trend, Yeni, En iyi, Yerli, Yerli yeni ve Yabancı sekmeleri de vardır.</p>
 <textarea id="kutular" readonly aria-label="Kart metni">${kacir(koleksiyonJson)}</textarea>
 ${dugme("kutular", "Kart metnini kopyala")}
 </section>

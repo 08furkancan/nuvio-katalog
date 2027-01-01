@@ -33,12 +33,15 @@ export function oncekiYayin({ kok, yayinlandi, getir }) {
     throw new Error(`Önceki yayın okunamadı (${yol}): ${sorun}`);
   }
 
-  async function satir(type, id) {
+  // siralama verilirse satırın o sekmesi okunur.
+  async function satir(type, id, siralama) {
     const sayfa = async (yol) => (await oku(yol, (v) => Array.isArray(v?.metas))).metas;
-    const hepsi = await sayfa(`catalog/${type}/${id}.json`);
+    const tur = siralama && `genre=${encodeURIComponent(siralama)}`;
+    const ek = tur ? `${tur}&` : "";
+    const hepsi = await sayfa(`catalog/${type}/${id}${tur ? `/${tur}` : ""}.json`);
     let son = hepsi.length;
     while (son) {
-      const metas = await sayfa(`catalog/${type}/${id}/skip=${hepsi.length}.json`);
+      const metas = await sayfa(`catalog/${type}/${id}/${ek}skip=${hepsi.length}.json`);
       for (const meta of metas) hepsi.push(meta);
       son = metas.length;
     }
