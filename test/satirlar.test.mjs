@@ -134,3 +134,12 @@ test("numaralar.json'da bulunmayan kelime adıyla hata verir", () => {
   delete eksik.kelime["film noir"];
   assert.throws(() => satirlariKur(platformlar, turler, eksik, BUGUN, bolgeler), /film noir/);
 });
+
+test("stüdyo sorgusu yalnız Türkiye'de olan platformun film satırında kurulur", () => {
+  const kur = satirlariKur(platformlar, turler, { ...numaralar, studyo: { netflix: [1, 2], appletv: [3] } }, BUGUN, bolgeler);
+  const studyo = (id, type) => kur.find((s) => s.id === id && s.type === type).studyo;
+  const { studyo: film, sorgular } = kur.find((s) => s.id === "netflix" && s.type === "movie");
+  assert.deepEqual(film, { ...sorgular[0], with_companies: "1|2" });
+  assert.equal(film.watch_region, "TR");
+  assert.deepEqual([studyo("netflix", "series"), studyo("appletv", "movie"), studyo("hulu", "movie")], [null, null, null]);
+});

@@ -17,7 +17,7 @@ import { koleksiyonlariYap } from "./koleksiyon.mjs";
 import { sayfaYap } from "./sayfa.mjs";
 
 // Platform satırlarının içerik kuralı değişince artırılır: o gece eski sayılarla kıyaslanıp eski liste korunmaz.
-const PLATFORM_KURALI = 2;
+const PLATFORM_KURALI = 3;
 const AZ_ICERIK = 20;
 const AZ_SERI = 20;
 const KART_KLASORU = fileURLToPath(new URL("../ayar/kart", import.meta.url));

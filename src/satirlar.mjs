@@ -23,6 +23,10 @@ function platformSatiri(platform, tip, numaralar, bugun, bolgeler) {
     with_watch_monetization_types: "flatrate|free|ads",
     include_adult: "false",
   }));
+  // Stüdyonun Türkiye'de bu platformda olan filmleri; listeye öğe katmaz, yalnız yerleştirmede kullanılır.
+  const studyolar = tip.type === "movie" ? numaralar.studyo?.[platform.id] : undefined;
+  const trSorgusu = sorgular.find((s) => s.watch_region === "TR");
+  const studyo = studyolar?.length && trSorgusu ? { ...trSorgusu, with_companies: studyolar.join("|") } : null;
   const kendi = numaralar[tip.numara][platform.id];
   if (kendi?.length) {
     // Yabancı platformların henüz çıkmamış duyuruları listeye girmesin.
@@ -31,7 +35,7 @@ function platformSatiri(platform, tip, numaralar, bugun, bolgeler) {
   }
   return {
     id: platform.id, ad: platform.ad, type: tip.type, grup: "platform", yerli: platform.yerli,
-    enCok: null, sorgular,
+    enCok: null, sorgular, studyo,
   };
 }
 

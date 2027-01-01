@@ -4,7 +4,7 @@ Nuvio'nun ana sayfasına film ve dizi satırları ekleyen katalog eklentisi. Pla
 
 Eklenti yalnızca liste verir. Video barındırmaz ve izleme bağlantısı içermez.
 
-Platform satırları bütün ülkelerden toplanır, ülke listesi her gece TMDB'den alınır. Her içerik tek platformda görünür: önce kendi platformu, değilse Türkiye'de bulunduğu platform, o da yoksa en çok ülkede sunan platform. Tür satırları TMDB güncel popülerliğine göre sıralanır. Platform satırlarında da öyledir, yalnızca Türkiye'de olmayan ve az ülkede bulunan içerikler geriye düşer. Konu Türkçe, yoksa İngilizce, o da yoksa var olan dildedir.
+Platform satırları bütün ülkelerden toplanır, ülke listesi her gece TMDB'den alınır. Her içerik tek platformda görünür: önce kendi platformu, değilse Türkiye'de bulunduğu platform (film Türkiye'de birden çok platformdaysa stüdyosununki: Warner filmleri HBO Max, Disney filmleri Disney+), o da yoksa en çok ülkede sunan platform. Tür satırları TMDB güncel popülerliğine göre sıralanır. Platform satırlarında da öyledir, yalnızca Türkiye'de olmayan ve az ülkede bulunan içerikler geriye düşer. Konu Türkçe, yoksa İngilizce, o da yoksa var olan dildedir.
 
 ## Kurulum
 

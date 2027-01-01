@@ -173,7 +173,8 @@ async function sorguyuTopla(tmdb, type, sorgu, turAdlari, bellek, enCok, toplana
 const sirala = (ogeler) => [...ogeler].sort((a, b) => b.pop - a.pop || a.tmdb - b.tmdb);
 
 // bellek: "type:tmdbNo" -> öğe ya da null (elenmiş); satırlar arasında paylaşılır.
-// kapsam: tmdbNo -> { kendi, tr, ulke }: platformun kendi yapımı mı, Türkiye'de var mı, kaç ülkede var.
+// kapsam: tmdbNo -> { kendi, tr, studyo, ulke }: platformun kendi yapımı mı, Türkiye'de var mı,
+// Türkiye'deki film platformun stüdyosundan mı, kaç ülkede var.
 export async function satiriCek(tmdb, satir, turAdlari, bellek = new Map(), kapsam = new Map()) {
   // İlk hatadan sonra hiçbir sorgu yeni istek başlatmaz.
   let ilkHata;
@@ -205,13 +206,18 @@ export async function satiriCek(tmdb, satir, turAdlari, bellek = new Map(), kaps
   sonuclar.forEach((liste, sira) => {
     const bolge = satir.sorgular[sira].watch_region;
     for (const { tmdb: no } of liste) {
-      if (!kapsam.has(no)) kapsam.set(no, { kendi: false, tr: false, ulke: 0 });
+      if (!kapsam.has(no)) kapsam.set(no, { kendi: false, tr: false, studyo: false, ulke: 0 });
       const bilgi = kapsam.get(no);
       if (bolge) bilgi.ulke += 1;
       else bilgi.kendi = true;
       if (bolge === "TR") bilgi.tr = true;
     }
   });
+  if (satir.studyo) {
+    const studyodan = new Map();
+    await sorguyuTopla(istemci, satir.type, satir.studyo, turAdlari, bellek, null, studyodan);
+    for (const no of studyodan.keys()) if (kapsam.has(no)) kapsam.get(no).studyo = true;
+  }
   const hepsi = new Map();
   for (const oge of sonuclar.flat()) if (!hepsi.has(oge.tmdb)) hepsi.set(oge.tmdb, oge);
   return sirala(hepsi.values());

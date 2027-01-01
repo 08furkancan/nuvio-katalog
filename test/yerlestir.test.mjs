@@ -4,7 +4,7 @@ import { tekPlatformaYerlestir } from "../src/yerlestir.mjs";
 import { satiriCek } from "../src/cek.mjs";
 
 const oge = (tmdb, pop = 10) => ({ tmdb, pop });
-const bilgi = (ulke, { tr = false, kendi = false } = {}) => ({ kendi, tr, ulke });
+const bilgi = (ulke, { tr = false, kendi = false, studyo = false } = {}) => ({ kendi, tr, studyo, ulke });
 const liste = (kayitlar, type = "series") => ({
   type, ulkeSayisi: 100,
   ogeler: kayitlar.map(([no, , pop]) => oge(no, pop)),
@@ -31,6 +31,18 @@ test("Türkiye'de birden çok platformdaysa ya da hiç yoksa en çok ülkede sun
   );
 });
 
+test("Türkiye'de birden çok platformdaki filmi stüdyosunun platformu alır; kendi yapımı yine önce gelir", () => {
+  const tr = { tr: true };
+  const studyo = { tr: true, studyo: true };
+  assert.deepEqual(
+    yerlestir(
+      liste([[1, bilgi(124, tr)], [2, bilgi(0, { kendi: true })]], "movie"),
+      liste([[1, bilgi(83, studyo)], [2, bilgi(83, studyo)]], "movie"),
+    ),
+    [[2], [1]],
+  );
+});
+
 test("film ve dizi numaraları karışmaz", () => {
   assert.deepEqual(yerlestir(liste([[1, bilgi(1)]], "movie"), liste([[1, bilgi(9)]], "series")), [[1], [1]]);
 });
@@ -40,6 +52,19 @@ test("sıra popülerliktir; yurt dışında az ülkede olan geriye düşer", () 
     yerlestir(liste([[1, bilgi(10), 100], [2, bilgi(1, { tr: true }), 50], [3, bilgi(100), 60]])),
     [[3, 2, 1]],
   );
+});
+
+test("satiriCek stüdyo filmini işaretler ama listeye öğe katmaz", async () => {
+  const ham = (id) => ({ id, title: `F${id}`, overview: "k", poster_path: "/a", original_language: "en", popularity: id });
+  const tmdb = { al: async (yol, p) => ({ total_pages: 1, results: (p.with_companies ? [1, 9] : [1, 2]).map(ham) }) };
+  const kapsam = new Map();
+  const ogeler = await satiriCek(tmdb, {
+    type: "movie", enCok: null, sorgular: [{ watch_region: "TR" }],
+    studyo: { watch_region: "TR", with_companies: "174" },
+  }, new Map(), new Map(), kapsam);
+  assert.deepEqual(ogeler.map((o) => o.tmdb), [2, 1]);
+  assert.deepEqual([1, 2, 9].map((no) => kapsam.get(no)),
+    [bilgi(1, { tr: true, studyo: true }), bilgi(1, { tr: true }), undefined]);
 });
 
 test("satiriCek ülke sayısını, Türkiye'yi ve kendi yapımını yazar", async () => {

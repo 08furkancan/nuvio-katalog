@@ -1,11 +1,11 @@
 // Her içeriği tek platforma yerleştirir. Öncelik sırası:
 // 1. platformun kendi yapımı, 2. Türkiye'de bulunduğu platform, 3. en çok ülkede sunan platform, 4. platform sırası.
 
-const BOS = { kendi: false, tr: false, ulke: 0 };
+const BOS = { kendi: false, tr: false, studyo: false, ulke: 0 };
 
-const oncelik = (a, b) => b.kendi - a.kendi || b.tr - a.tr || b.ulke - a.ulke;
+const oncelik = (a, b) => b.kendi - a.kendi || b.tr - a.tr || b.studyo - a.studyo || b.ulke - a.ulke;
 
-// listeler: [{ type, ogeler, kapsam, ulkeSayisi }], kapsam: tmdbNo -> { kendi, tr, ulke }.
+// listeler: [{ type, ogeler, kapsam, ulkeSayisi }], kapsam: tmdbNo -> { kendi, tr, studyo, ulke }.
 // Aynı sırayla yeni öğe listeleri döner; hiçbir içerik bütün listelerden birden çıkmaz.
 export function tekPlatformaYerlestir(listeler) {
   const yerler = new Map(); // "type:tmdbNo" -> { sira, bilgi }

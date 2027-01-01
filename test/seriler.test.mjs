@@ -155,3 +155,23 @@ test("Latin olmayan ad için yalnız ölçütü geçen seride en-US istenir; o d
   assert.deepEqual(cagrilar.filter((c) => c.language === "en-US").map((c) => c.yol),
     ["/collection/1", "/collection/2"]);
 });
+
+test("ek seri ve filmler ana seriye çıkış sırasıyla, birer kez katılır; parçanın ayrı kartı seçilmez", async () => {
+  const tr = {
+    1: seri(1), 2: seri(2, { parts: [parca(21, { release_date: "1999-01-01" }), parca(11)] }),
+    90: { ...parca(90, { release_date: "2005-01-01" }), genres: [{ id: 28, name: "Aksiyon" }] },
+  };
+  const ekler = new Map([[1, { ad: "Birleşik", seriler: [2], filmler: [90, 91] }]]);
+  const { sonuc } = await cek(tr, { nolar: [2], ekler });
+  assert.deepEqual(sonuc.map((s) => [s.no, s.ad, s.secili]), [[1, "Birleşik", true]]);
+  const beklenen = (await cek({ 1: { ...seri(1), parts: [21, 11, 12, 13, 90].map((id, i) =>
+    parca(id, { release_date: `200${i}-01-01` })) } })).sonuc[0].filmler.map((f) => f.tmdb);
+  assert.deepEqual(sonuc[0].filmler.map((f) => f.tmdb), beklenen);
+});
+
+test("daha önce yayınlanmış parça kartı bütün seriyi gösterir ama seçilmez", async () => {
+  const ekler = new Map([[1, { seriler: [2] }]]);
+  const { sonuc } = await cek({ 1: seri(1), 2: seri(2) }, { nolar: [1], sabit: [2], ekler });
+  assert.deepEqual(sonuc.map((s) => [s.no, s.secili, s.filmler.length]), [[1, true, 6], [2, false, 6]]);
+  assert.deepEqual(sonuc[1].filmler, sonuc[0].filmler);
+});
