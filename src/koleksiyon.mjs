@@ -1,31 +1,41 @@
-import { MANIFEST_KIMLIGI } from "./yayin.mjs";
+import { MANIFEST_KIMLIGI, SERI_TURU } from "./yayin.mjs";
 
-const KOLEKSIYONLAR = [
-  { id: "yabanci-film", title: "Yabancı Platformlar Film", yerli: false, type: "movie" },
-  { id: "yabanci-dizi", title: "Yabancı Platformlar Dizi", yerli: false, type: "series" },
-  { id: "yerli-film", title: "Yerli Platformlar Film", yerli: true, type: "movie" },
-  { id: "yerli-dizi", title: "Yerli Platformlar Dizi", yerli: true, type: "series" },
+const PLATFORM_KOLEKSIYONLARI = [
+  { id: "populer-platformlar", title: "Popüler Platformlar", yerli: false },
+  { id: "yerli-platformlar", title: "Yerli Platformlar", yerli: true },
 ];
 
-export function koleksiyonlariYap(platformlar, numaralar) {
-  return KOLEKSIYONLAR.map(({ id, title, yerli, type }) => ({
-    id,
-    title,
-    pinToTop: true,
-    viewMode: "TABBED_GRID",
-    showAllTab: false,
-    folders: platformlar
-      .filter((p) => p.yerli === yerli)
-      .map((p) => {
-        const logo = numaralar.logo?.[p.id];
-        return {
-          id: `${id}-${p.id}`,
-          title: p.ad,
-          ...(logo && { coverImageUrl: `https://image.tmdb.org/t/p/w500${logo}` }),
-          tileShape: "square",
-          hideTitle: false,
-          sources: [{ provider: "addon", addonId: MANIFEST_KIMLIGI, type, catalogId: p.id }],
-        };
-      }),
-  }));
+const koleksiyon = (id, title, folders) =>
+  ({ id, title, pinToTop: true, viewMode: "TABBED_GRID", showAllTab: false, folders });
+
+function platformKarti(koleksiyonId, p, numaralar, siteKoku) {
+  const logo = numaralar.logo?.[p.id];
+  const kapak = siteKoku
+    ? `${siteKoku.replace(/\/+$/, "")}/kart/${p.id}.jpg`
+    : logo && `https://image.tmdb.org/t/p/w500${logo}`;
+  return {
+    id: `${koleksiyonId}-${p.id}`,
+    title: p.ad,
+    ...(kapak && { coverImageUrl: kapak }),
+    tileShape: "landscape",
+    hideTitle: false,
+    sources: ["movie", "series"].map((type) =>
+      ({ provider: "addon", addonId: MANIFEST_KIMLIGI, type, catalogId: p.id })),
+  };
+}
+
+const seriKarti = ({ no, ad, afis }) => ({
+  id: `seri-${no}`,
+  title: ad,
+  coverImageUrl: afis,
+  tileShape: "poster",
+  hideTitle: false,
+  sources: [{ provider: "addon", addonId: MANIFEST_KIMLIGI, type: "movie", catalogId: `seri-${no}`, genre: SERI_TURU }],
+});
+
+export function koleksiyonlariYap(platformlar, { numaralar, seriler = [], siteKoku }) {
+  const liste = PLATFORM_KOLEKSIYONLARI.map(({ id, title, yerli }) => koleksiyon(id, title,
+    platformlar.filter((p) => p.yerli === yerli).map((p) => platformKarti(id, p, numaralar, siteKoku))));
+  if (seriler.length) liste.push(koleksiyon("film-serileri", "En İyi Film Serileri", seriler.map(seriKarti)));
+  return liste;
 }

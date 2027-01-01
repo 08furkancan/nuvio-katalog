@@ -52,7 +52,9 @@ function sahteTmdb(satirlar, { adlar = {}, seriler = {} } = {}) {
       }
       if (yol.startsWith("/collection/")) {
         const no = Number(yol.split("/")[2]);
-        return { id: no, parts: Object.keys(seriler).filter((f) => seriler[f] === no).map((f) => icerik(Number(f))) };
+        const parts = Object.keys(seriler).filter((f) => seriler[f] === no)
+          .map((f) => ({ ...icerik(Number(f)), vote_count: 5000, vote_average: 7 }));
+        return { id: no, name: `Seri ${no} Koleksiyonu`, poster_path: `/s${no}.jpg`, parts };
       }
       const no = Number(yol.split("/")[2]);
       return { imdb_id: `tt${no}`, belongs_to_collection: seriler[no] ? { id: seriler[no] } : null };
@@ -104,12 +106,12 @@ test("yayın klasörü eksiksiz yazılır, durum yeni nesnedir, eski dosyalar si
   const yazilan = await dosyalar(cikti);
   for (const yol of ["manifest.json", "index.html", "koleksiyonlar.json", "durum/kimlikler.json",
     "catalog/movie/netflix.json", "catalog/movie/netflix/skip=100.json", "catalog/movie/netflix/skip=150.json",
-    "catalog/movie/seri-filmler.json", "catalog/series/tur-korku.json"]) {
+    "catalog/series/tur-korku.json", "kart/netflix.jpg", "kart/exxen.jpg"]) {
     assert.ok(yazilan.includes(yol), yol);
   }
   assert.ok(!yazilan.includes("eski.txt"));
-  assert.equal((await oku(cikti, "manifest.json")).catalogs.length, 7);
-  assert.equal((await oku(cikti, "koleksiyonlar.json")).length, 4);
+  assert.equal((await oku(cikti, "manifest.json")).catalogs.length, 6);
+  assert.equal((await oku(cikti, "koleksiyonlar.json")).length, 2);
   assert.deepEqual(durum, ilkDurum());
   assert.equal(sonuc.durum.yayinlandi, false);
   assert.deepEqual(sonuc.durum.satirlar["movie:netflix"], { sayi: 150, kucukGece: 0 });
@@ -117,16 +119,74 @@ test("yayın klasörü eksiksiz yazılır, durum yeni nesnedir, eski dosyalar si
 });
 
 test("yerli kimlikler önce çözülür: aynı içerik her satırda aynı kimliği alır", async () => {
-  const satirlar = { ...varsayilan(), "movie:netflix": [7], "movie:exxen": [7] };
+  const satirlar = { ...varsayilan(), "movie:netflix": [1], "movie:exxen": [7], "movie:tur-korku": [7] };
   const { cikti } = await calistir({ tmdb: sahteTmdb(satirlar), getir: sahteGetir({ yok: ["tt7"] }) });
-  assert.deepEqual(await idler(cikti, "catalog/movie/netflix.json"), ["tmdb:7"]);
   assert.deepEqual(await idler(cikti, "catalog/movie/exxen.json"), ["tmdb:7"]);
+  assert.deepEqual(await idler(cikti, "catalog/movie/tur-korku.json"), ["tmdb:7"]);
 });
 
-test("seri filmleri toplanan filmlerden kurulur ve kimlikleri çözülür", async () => {
-  const tmdb = sahteTmdb(varsayilan(), { seriler: { 1: 9, 9999: 9 } });
-  const { cikti } = await calistir({ tmdb });
-  assert.deepEqual(await idler(cikti, "catalog/movie/seri-filmler.json"), ["tt1", "tt9999"]);
+test("iki platformda olan içerik tek platformda kalır, tür satırından çıkmaz", async () => {
+  const satirlar = { ...varsayilan(), "movie:netflix": [1, 7], "movie:exxen": [7, 8], "movie:tur-korku": [7] };
+  const { cikti } = await calistir({ tmdb: sahteTmdb(satirlar) });
+  assert.deepEqual(await idler(cikti, "catalog/movie/netflix.json"), ["tt1", "tt7"]);
+  assert.deepEqual(await idler(cikti, "catalog/movie/exxen.json"), ["tt8"]);
+  assert.deepEqual(await idler(cikti, "catalog/movie/tur-korku.json"), ["tt7"]);
+});
+
+test("platform kuralı yeniyse platform satırı eski sayıyla kıyaslanmaz, tür satırı kıyaslanır", async () => {
+  const ilk = await calistir();
+  const buyuk = { sayi: 5000, kucukGece: 0 };
+  const durum = {
+    yayinlandi: true, seriler: [],
+    satirlar: { ...ilk.durum.satirlar, "movie:netflix": buyuk, "movie:tur-korku": buyuk },
+  };
+  const ikinci = await calistir({ durum, getir: sahteGetir({ yayin: ilk.cikti }) });
+  assert.deepEqual(ikinci.durum.satirlar["movie:netflix"], { sayi: 150, kucukGece: 0 });
+  assert.deepEqual(ikinci.durum.satirlar["movie:tur-korku"], { sayi: 5000, kucukGece: 1 });
+  // Sonraki gece koruma yeniden devrededir.
+  const ucuncu = await calistir({
+    durum: { ...ikinci.durum, satirlar: { ...ikinci.durum.satirlar, "movie:netflix": buyuk } },
+    getir: sahteGetir({ yayin: ikinci.cikti }),
+  });
+  assert.deepEqual(ucuncu.durum.satirlar["movie:netflix"], { sayi: 5000, kucukGece: 1 });
+});
+
+test("seri katalogları ve kartları toplanan filmlerden kurulur, sayısı raporlanır, azsa UYARI yazılır", async () => {
+  const tmdb = sahteTmdb(varsayilan(), { seriler: { 1: 9, 9998: 9, 9999: 9 } });
+  const bildirilen = [];
+  const { cikti, rapor, durum } = await calistir({ tmdb, bildir: (n) => bildirilen.push(n) });
+  const [populer, , seriler] = await oku(cikti, "koleksiyonlar.json");
+  assert.deepEqual(seriler.folders.map((f) => [f.id, f.title]), [["seri-9", "Seri 9"]]);
+  assert.equal(populer.folders[0].coverImageUrl, `${SITE}/kart/netflix.jpg`);
+  for (const yol of ["catalog/movie/seri-9.json", "catalog/movie/seri-9/genre=Filmler.json"]) {
+    assert.deepEqual(await idler(cikti, yol), ["tt1", "tt9998", "tt9999"]);
+  }
+  assert.deepEqual((await oku(cikti, "manifest.json")).catalogs.at(-1).id, "seri-9");
+  assert.deepEqual(durum.seriler, [9]);
+  assert.ok(!("movie:seri-9" in durum.satirlar));
+  assert.ok(bildirilen.includes("Seri kartı: 1"), bildirilen.join("\n"));
+  assert.match(rapor, /: 6 satır,/);
+  assert.match(rapor, /^- 1 seri kartı$/m);
+  assert.match(rapor, /UYARI: Seri kartı: 1/);
+});
+
+test("yayınlanmış seri kataloğu kalır, kartı yazılmaz; seri numaraları birikir", async () => {
+  const tmdb = sahteTmdb(varsayilan(), { seriler: { 1: 9, 9998: 9, 9999: 9, 500001: 5 } });
+  const { cikti, durum } = await calistir({ tmdb, durum: { ...ilkDurum(), seriler: [77, 5] } });
+  assert.deepEqual(durum.seriler, [5, 9, 77]);
+  assert.deepEqual(await idler(cikti, "catalog/movie/seri-5/genre=Filmler.json"), ["tt500001"]);
+  const { catalogs } = await oku(cikti, "manifest.json");
+  assert.deepEqual(catalogs.map((k) => k.id).filter((id) => id.startsWith("seri-")), ["seri-9", "seri-5"]);
+  const seriler = (await oku(cikti, "koleksiyonlar.json")).at(-1);
+  assert.deepEqual(seriler.folders.map((f) => f.id), ["seri-9"]);
+});
+
+test("kart resimleri site/kart klasörüne birebir kopyalanır", async () => {
+  const { cikti } = await calistir();
+  const kaynak = fileURLToPath(new URL("../ayar/kart", import.meta.url));
+  for (const ad of await readdir(kaynak)) {
+    assert.deepEqual(await readFile(join(cikti, "kart", ad)), await readFile(join(kaynak, ad)), ad);
+  }
 });
 
 test("aynı satırda aynı kimliğe düşen iki içerikten ilki kalır", async () => {
@@ -247,6 +307,7 @@ test("ülkeler birleşir, konu tamamlanır, dil meta'ya sızmaz, platform satır
   const notlar = [];
   const { cikti } = await calistir({ tmdb, bildir: (n) => notlar.push(n) });
   const { metas } = await oku(cikti, "catalog/movie/netflix.json");
+  // Türkiye'de olanlar (1, 2) popülerlik sırasında; yalnız DE'de olan (3) geride.
   assert.deepEqual(metas.map((m) => [m.id, m.description]), [["tt1", "Konu"], ["tt2", "Konu"], ["tt3", "Arasuji"]]);
   assert.ok(metas.every((m) => !("dil" in m)));
   assert.ok(notlar.includes("Netflix (film): 3 içerik"), notlar.join("\n"));

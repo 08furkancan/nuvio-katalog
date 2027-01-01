@@ -3,78 +3,155 @@ import assert from "node:assert/strict";
 import { serileriCek } from "../src/seriler.mjs";
 
 const BUGUN = "2027-01-01";
-const parca = (id, release_date = "2001-01-01", ek = {}) => ({
-  id, title: `Film ${id}`, original_title: `Film ${id}`, original_language: "en",
-  overview: "Konu", poster_path: `/${id}.jpg`, release_date, popularity: 1, genre_ids: [], adult: false, ...ek,
+const AFIS = "https://image.tmdb.org/t/p/w500";
+const parca = (id, ek = {}) => ({
+  id, title: `Film ${id}`, original_title: `Film ${id}`, original_language: "en", overview: "Konu",
+  poster_path: `/${id}.jpg`, release_date: "2001-01-01", popularity: 1, genre_ids: [], adult: false,
+  vote_count: 5000, vote_average: 7, ...ek,
+});
+// Varsayılan olarak ölçütü geçen seri: 3 film, 15000 oy, 7 puan.
+const seri = (no, ek = {}) => ({
+  name: `Seri ${no}`, poster_path: `/s${no}.jpg`,
+  parts: [1, 2, 3].map((i) => parca(no * 10 + i)), ...ek,
 });
 
-function kur(seriler, { tr = seriler, en = seriler } = {}) {
+function kur(tr, en = {}) {
   const cagrilar = [];
   const tmdb = {
     al: async (yol, { language }) => {
       cagrilar.push({ yol, language });
       const id = Number(yol.split("/")[2]);
-      const parts = (language === "en-US" ? en : tr)[id];
-      return parts ? { id, parts } : null;
+      const yanit = (language === "en-US" ? en : tr)[id];
+      return yanit ? { id, ...yanit } : null;
     },
   };
   return { tmdb, cagrilar };
 }
-// Film numarası -> seri numarası.
-const defter = (eslesme) => ({ seri: (id) => eslesme[id] ?? null });
-const toplanan = (...ciftler) => ciftler.map(([tmdb, pop]) => ({ tmdb, pop }));
-const cek = (secenek) => serileriCek({ turAdlari: new Map(), bugun: BUGUN, ...secenek });
-
-test("seri filmleri yan yana ve çıkış tarihine göre", async () => {
-  const { tmdb, cagrilar } = kur({
-    10: [parca(2, "2005-01-01"), parca(1, "1999-01-01"), parca(3, BUGUN)],
-    20: [parca(5, "2011-01-01"), parca(4, "2010-01-01")],
+// Her serinin bir filmi toplanmış sayılır; film numarası = seri numarası, popülerlik sırayla azalır.
+async function cek(tr, { en, nolar = Object.keys(tr).map(Number), ...ek } = {}) {
+  const { tmdb, cagrilar } = kur(tr, en);
+  const sonuc = await serileriCek({
+    tmdb, bugun: BUGUN, turAdlari: new Map(), defter: { seri: (id) => (id > 0 ? id : null) },
+    filmler: nolar.map((no, i) => ({ tmdb: no, pop: 100000 - i })), ...ek,
   });
-  const sonuc = await cek({ tmdb, defter: defter({ 1: 10, 2: 10, 4: 20 }), filmler: toplanan([1, 5], [4, 9], [2, 1], [8, 50]) });
-  assert.deepEqual(sonuc.map((o) => o.tmdb), [4, 5, 1, 2, 3]);
-  assert.equal(sonuc[0].type, "movie");
+  return { sonuc, cagrilar };
+}
+const nolar = (sonuc) => sonuc.map((s) => s.no);
+
+test("kart numara, ad ve seri afişinden oluşur; seri afişi yoksa ilk sayılan filmin afişi", async () => {
+  const { sonuc, cagrilar } = await cek({
+    1: seri(1),
+    2: seri(2, {
+      poster_path: null,
+      parts: [parca(23, { release_date: "2005-01-01" }), parca(22, { release_date: "2003-01-01" }),
+        parca(21, { release_date: "1999-01-01", poster_path: null }), parca(24, { release_date: "2007-01-01" })],
+    }),
+  });
+  assert.deepEqual(sonuc.map(({ filmler, ...kart }) => kart), [
+    { no: 1, ad: "Seri 1", afis: `${AFIS}/s1.jpg`, secili: true },
+    { no: 2, ad: "Seri 2", afis: `${AFIS}/22.jpg`, secili: true },
+  ]);
   assert.deepEqual(cagrilar, [
-    { yol: "/collection/20", language: "tr-TR" },
-    { yol: "/collection/10", language: "tr-TR" },
+    { yol: "/collection/1", language: "tr-TR" },
+    { yol: "/collection/2", language: "tr-TR" },
   ]);
 });
 
-test("seriler en popüler filmine göre sıralanır, en çok 500 seri", async () => {
-  const seriler = {};
-  const eslesme = {};
-  const ciftler = [];
-  for (let s = 1; s <= 510; s++) {
-    seriler[s] = [parca(s * 10, "2001-01-01"), parca(s * 10 + 1, "2002-01-01")];
-    eslesme[s * 10] = s;
-    ciftler.push([s * 10, s]);
-  }
-  const { tmdb, cagrilar } = kur(seriler);
-  const sonuc = await cek({ tmdb, defter: defter(eslesme), filmler: toplanan(...ciftler) });
-  assert.equal(sonuc.length, 1000);
-  assert.deepEqual(sonuc.slice(0, 3).map((o) => o.tmdb), [5100, 5101, 5090]);
-  assert.equal(cagrilar.length, 500);
+test("filmler çıkış sırasıyla, aynı günde numara sırasıyla gelir", async () => {
+  const parts = [parca(3, { release_date: "2005-01-01" }), parca(2, { release_date: "1999-01-01" }),
+    parca(1, { release_date: "2005-01-01" }), parca(4, { release_date: BUGUN })];
+  const [{ filmler }] = (await cek({ 1: seri(1, { parts }) })).sonuc;
+  assert.deepEqual(filmler.map((f) => f.tmdb), [2, 1, 3, 4]);
+  assert.deepEqual([filmler[0].type, filmler[0].ad, filmler[0].yil], ["movie", "Film 2", 1999]);
 });
 
-test("çıkmış filmi 2'den az olan seri girmez", async () => {
-  const { tmdb } = kur({
-    1: [parca(11), parca(12, "2027-01-02"), parca(13, "")],
-    2: [parca(21), parca(22, "2002-01-01", { adult: true }), parca(23, "2003-01-01", { poster_path: null })],
-    4: [parca(41), parca(42, "2002-01-01"), parca(43, "2030-01-01")],
-  });
-  const eslesme = { 11: 1, 21: 2, 31: 3, 41: 4 };
-  const sonuc = await cek({
-    tmdb, defter: defter(eslesme), filmler: toplanan([11, 9], [21, 8], [31, 7], [41, 6]), enCokSeri: 1,
-  });
-  assert.deepEqual(sonuc.map((o) => o.tmdb), [41, 42]);
-});
-
-test("ad ve konu yedeği için en-US yalnızca gerekince istenir", async () => {
+test("film adı ve konu yedeği ile seri adı tek en-US isteğiyle gelir", async () => {
   const ja = { title: "千", original_title: "千", original_language: "ja" };
-  const { tmdb, cagrilar } = kur({}, {
-    tr: { 1: [parca(1, "2001-01-01", ja), parca(2, "2002-01-01", { overview: "" })] },
-    en: { 1: [parca(1, "2001-01-01", { title: "Sen" }), parca(2, "2002-01-01", { overview: "Plot" })] },
-  });
-  const sonuc = await cek({ tmdb, defter: defter({ 1: 1 }), filmler: toplanan([1, 1]) });
-  assert.deepEqual(sonuc.map((o) => [o.ad, o.konu]), [["Sen", "Konu"], ["Film 2", "Plot"]]);
+  const { sonuc, cagrilar } = await cek(
+    { 1: seri(1, { name: "千と千尋", parts: [parca(1, ja), parca(2, { overview: "" }), parca(3)] }) },
+    { en: { 1: { name: "Spirited Collection", parts: [parca(1, { title: "Sen" }), parca(2, { overview: "Plot" })] } } },
+  );
+  assert.equal(sonuc[0].ad, "Spirited");
+  assert.deepEqual(sonuc[0].filmler.map((f) => [f.ad, f.konu]), [["Sen", "Konu"], ["Film 2", "Plot"], ["Film 3", "Konu"]]);
   assert.deepEqual(cagrilar.map((c) => c.language), ["tr-TR", "en-US"]);
+});
+
+test("ölçüt sınırları: 3 film, 10000 oy ve 6.5 puan dahil", async () => {
+  const uc = (oylar, puanlar) => oylar.map((vote_count, i) => parca(i + 1, { vote_count, vote_average: puanlar[i] }));
+  const { sonuc } = await cek({
+    1: seri(1, { parts: uc([4000, 3000, 3000], [6.5, 6.5, 6.5]) }),
+    2: seri(2, { parts: uc([4000, 3000, 2999], [9, 9, 9]) }),
+    3: seri(3, { parts: uc([4000, 3000, 3000], [6.4, 6.5, 6.5]) }),
+    4: seri(4, { parts: [parca(41, { vote_count: 20000 }), parca(42, { vote_count: 20000 })] }),
+    // Ağırlıklı ortalama: düz ortalama 6'dır, oy ağırlığıyla 7.7.
+    5: seri(5, { parts: uc([18000, 1000, 1000], [8, 5, 5]) }),
+  });
+  assert.deepEqual(nolar(sonuc), [5, 1]);
+});
+
+test("yetişkin, afişsiz, tarihsiz ve çıkmamış film sayılmaz", async () => {
+  const disi = [
+    { adult: true }, { poster_path: null }, { release_date: "" }, { release_date: "2027-01-02" },
+  ];
+  const tr = Object.fromEntries(disi.map((ek, i) => [i + 1,
+    seri(i + 1, { parts: [parca(1), parca(2), parca(3, { ...ek, vote_count: 90000 })] })]));
+  tr[9] = seri(9, { parts: [parca(91), parca(92), parca(93, { release_date: BUGUN })] });
+  assert.deepEqual(nolar((await cek(tr)).sonuc), [9]);
+});
+
+test("sıra toplam oya göre azalan, eşitlikte numara artan; en çok enCokSeri seçilir", async () => {
+  const oylu = (no, vote_count) => seri(no, { parts: [1, 2, 3].map((i) => parca(no * 10 + i, { vote_count })) });
+  const tr = { 3: oylu(3, 5000), 1: oylu(1, 5000), 2: oylu(2, 9000) };
+  assert.deepEqual(nolar((await cek(tr, { nolar: [3, 1, 2] })).sonuc), [2, 1, 3]);
+  assert.deepEqual(nolar((await cek(tr, { enCokSeri: 2 })).sonuc), [2, 1]);
+  const cok = Object.fromEntries(Array.from({ length: 105 }, (_, i) => [i + 1, seri(i + 1)]));
+  assert.equal((await cek(cok)).sonuc.length, 30);
+});
+
+test("adaylar popülerlik sırasıyla, en çok enCokAday tanesi çekilir; bulunamayan atlanır", async () => {
+  const { sonuc, cagrilar } = await cek({ 1: seri(1), 2: seri(2), 3: seri(3) }, { nolar: [7, 3, 1, 2], enCokAday: 3 });
+  assert.deepEqual(cagrilar.map((c) => c.yol), ["/collection/7", "/collection/3", "/collection/1"]);
+  assert.deepEqual(nolar(sonuc), [1, 3]);
+});
+
+test("sabit seri ölçütü geçmese, aday olmasa da döner ama seçilmez; filmi yoksa atlanır", async () => {
+  const tr = { 1: seri(1), 2: seri(2, { parts: [parca(21)] }), 3: seri(3, { parts: [] }) };
+  const { sonuc, cagrilar } = await cek(tr, { nolar: [1], sabit: [1, 2, 3, 4] });
+  assert.deepEqual(sonuc.map((s) => [s.no, s.secili, s.filmler.length]), [[1, true, 3], [2, false, 1]]);
+  assert.deepEqual(cagrilar.map((c) => c.yol), [1, 2, 3, 4].map((no) => `/collection/${no}`));
+});
+
+test("tavan dışında kalan sabit seri döner ama seçilmez", async () => {
+  const { sonuc } = await cek({ 1: seri(1), 2: seri(2) }, { enCokSeri: 1, sabit: [2] });
+  assert.deepEqual(sonuc.map((s) => [s.no, s.secili]), [[1, true], [2, false]]);
+});
+
+test("addaki seri ekleri temizlenir", async () => {
+  const ornekler = [
+    ["Harry Potter Koleksiyonu", "Harry Potter"],
+    ["Örümcek Adam (Yenilmezler) [Seri]", "Örümcek Adam (Yenilmezler)"],
+    ["Alien (seri)", "Alien"],
+    ["Rocky KOLEKSİYON", "Rocky"],
+    ["Testere SERİSİ", "Testere"],
+    ["John Wick Collection", "John Wick"],
+    ["Matrix [Koleksiyon]", "Matrix"],
+    ["Yüzüklerin Efendisi - Serisi", "Yüzüklerin Efendisi"],
+    ["Avatar: Koleksiyonu", "Avatar"],
+    ["[Seri]", "[Seri]"],
+  ];
+  const tr = Object.fromEntries(ornekler.map(([name], i) => [i + 1, seri(i + 1, { name })]));
+  const { sonuc } = await cek(tr);
+  assert.deepEqual(sonuc.map((s) => s.ad), ornekler.map(([, ad]) => ad));
+});
+
+test("Latin olmayan ad için yalnız ölçütü geçen seride en-US istenir; o da yoksa ham ad", async () => {
+  const ja = "ドラゴンボールZシリーズ";
+  const { sonuc, cagrilar } = await cek({
+    1: seri(1, { name: ja }),
+    2: seri(2, { name: "千と千尋" }),
+    3: seri(3, { name: ja, parts: [parca(31)] }),
+  }, { en: { 1: { name: "Dragon Ball Z Collection" } } });
+  assert.deepEqual(sonuc.map((s) => s.ad), ["Dragon Ball Z", "千と千尋"]);
+  assert.deepEqual(cagrilar.filter((c) => c.language === "en-US").map((c) => c.yol),
+    ["/collection/1", "/collection/2"]);
 });

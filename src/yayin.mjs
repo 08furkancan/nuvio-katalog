@@ -2,6 +2,7 @@ import { mkdir, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
 export const MANIFEST_KIMLIGI = "nuvio.katalog.tr";
+export const SERI_TURU = "Filmler";
 const SAYFA_BOYU = 100;
 
 export function metaYap(oge, id) {
@@ -13,7 +14,7 @@ export function metaYap(oge, id) {
   return meta;
 }
 
-export function manifestYap(satirlar) {
+export function manifestYap(satirlar, seriler = []) {
   return {
     id: MANIFEST_KIMLIGI,
     version: "1.0.0",
@@ -23,7 +24,15 @@ export function manifestYap(satirlar) {
     resources: ["catalog"],
     types: ["movie", "series"],
     idPrefixes: ["tt", "tmdb:"],
-    catalogs: satirlar.map((s) => ({ type: s.type, id: s.id, name: s.ad, extra: [{ name: "skip" }] })),
+    catalogs: [
+      ...satirlar.map((s) => ({ type: s.type, id: s.id, name: s.ad, extra: [{ name: "skip" }] })),
+      // Zorunlu tür ve showInHome: seri katalogları ana sayfada satır olmaz.
+      // Zorunlu arama: Nuvio yoksa her seriyi Keşfet listesine de ekler. Kart yalnız türle açılır.
+      ...seriler.map((s) => ({
+        type: "movie", id: `seri-${s.no}`, name: s.ad, showInHome: false,
+        extra: [{ name: "search", isRequired: true }, { name: "genre", isRequired: true }],
+      })),
+    ],
   };
 }
 
@@ -43,4 +52,13 @@ export async function satirYaz(kok, satir, metas) {
     await yaz(join(ekler, `skip=${i}.json`), metas.slice(i, i + SAYFA_BOYU));
   }
   await yaz(join(ekler, `skip=${metas.length}.json`), []);
+}
+
+// Seri tek sayfadır; Nuvio tür adresini ister.
+export async function seriYaz(kok, no, metas) {
+  const klasor = join(kok, "catalog", "movie");
+  await mkdir(join(klasor, `seri-${no}`), { recursive: true });
+  const metin = JSON.stringify({ metas });
+  await writeFile(join(klasor, `seri-${no}.json`), metin);
+  await writeFile(join(klasor, `seri-${no}`, `genre=${SERI_TURU}.json`), metin);
 }

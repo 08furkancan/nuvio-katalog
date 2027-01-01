@@ -26,7 +26,10 @@ test("sayfada adımlar, uyarı, Cinemeta adresi ve güncelleme tarihi vardır", 
   const uyari = "Bu işlem mevcut koleksiyonlarının yerine geçer. Varsa önce dışa aktar.";
   assert.ok(html.indexOf(uyari) > 0 && html.indexOf(uyari) < html.indexOf('id="kutular"'));
   assert.ok(html.includes("https://v3-cinemeta.strem.io/manifest.json"));
-  assert.ok(html.includes("İsteğe bağlı"));
+  assert.ok(html.includes("4. Platform ve seri kartları (İsteğe bağlı)"));
+  assert.ok(html.includes("En İyi Film Serileri"));
+  assert.ok(html.includes("yeni eklenen serilerin kartını görmek için metni yeniden kopyalamak gerekir"));
+  assert.ok(html.includes("Kart metnini kopyala"));
   assert.ok(html.includes("2027-01-01"));
 });
 

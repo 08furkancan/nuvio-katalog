@@ -26,26 +26,23 @@ const satirlar = satirlariKur(platformlar, turler, numaralar, BUGUN, bolgeler);
 const bul = (id, type) => satirlar.find((s) => s.id === id && s.type === type);
 const ulkeler = (s) => s.sorgular.filter((q) => q.watch_region).map((q) => [q.watch_region, q.with_watch_providers]);
 
-test("81 satır var: 28 platform, 1 seri, 52 tür", () => {
+test("80 satır var: 28 platform, 52 tür", () => {
   const say = (grup) => satirlar.filter((s) => s.grup === grup).length;
-  assert.equal(satirlar.length, 81);
-  assert.deepEqual([say("platform"), say("seri"), say("tur")], [28, 1, 52]);
+  assert.equal(satirlar.length, 80);
+  assert.deepEqual([say("platform"), say("tur")], [28, 52]);
 });
 
-test("sıra: netflix film, netflix dizi, prime film ... seri-filmler, tur-aksiyon film, tur-aksiyon dizi ... tur-zombi dizi", () => {
+test("sıra: netflix film, netflix dizi, prime film ... tvplus dizi, tur-aksiyon film, tur-aksiyon dizi ... tur-zombi dizi", () => {
   const sira = satirlar.map((s) => `${s.id}:${s.type}`);
   const ciftler = (idler) => idler.flatMap((id) => [`${id}:movie`, `${id}:series`]);
   assert.deepEqual(sira, [
     ...ciftler(["netflix", "prime", "disney", "hbomax", "appletv", "hulu", "paramount", "peacock",
       "mubi", "tabii", "exxen", "gain", "puhutv", "tvplus"]),
-    "seri-filmler:movie",
     ...ciftler(["aksiyon", "animasyon", "belgesel", "bilim-kurgu", "biyografi", "gizem", "drama", "epik",
       "erotik", "fantastik", "genclik", "gerilim", "kara-film", "komedi", "korku", "macera", "muzikal",
       "suc", "psikolojik", "romantik", "savas", "spor", "tarihi", "vahsi-bati", "yerli", "zombi"]
       .map((ad) => `tur-${ad}`)),
   ]);
-  const seri = bul("seri-filmler", "movie");
-  assert.deepEqual([seri.ad, seri.grup, seri.sorgular], ["Seri Filmler", "seri", []]);
 });
 
 test("id+type çiftleri benzersiz, id'ler /^[a-z0-9-]+$/", () => {

@@ -4,7 +4,7 @@ Nuvio'nun ana sayfasına film ve dizi satırları ekleyen katalog eklentisi. Pla
 
 Eklenti yalnızca liste verir. Video barındırmaz ve izleme bağlantısı içermez.
 
-Platform satırları bütün ülkelerin birleşimidir, ülke listesi her gece TMDB'den alınır. Bir içeriğin satırda olması Türkiye'de o platformda olduğu anlamına gelmez. Sıralama TMDB güncel popülerliğidir. Konu Türkçe, yoksa İngilizce, o da yoksa var olan dildedir.
+Platform satırları bütün ülkelerden toplanır, ülke listesi her gece TMDB'den alınır. Her içerik tek platformda görünür: önce kendi platformu, değilse Türkiye'de bulunduğu platform, o da yoksa en çok ülkede sunan platform. Tür satırları TMDB güncel popülerliğine göre sıralanır. Platform satırlarında da öyledir, yalnızca Türkiye'de olmayan ve az ülkede bulunan içerikler geriye düşer. Konu Türkçe, yoksa İngilizce, o da yoksa var olan dildedir.
 
 ## Kurulum
 
@@ -12,7 +12,7 @@ Platform satırları bütün ülkelerin birleşimidir, ülke listesi her gece TM
 2. Oradaki linki kopyala, Nuvio'da **Eklentiler** bölümüne yapıştır.
 3. Cinemeta eklentisi yoksa onu da ekle. Ayrıntılar ve IMDb puanı oradan gelir.
 4. Nuvio ayarlarında **TMDB** ayarını aç, dili **Türkçe** yap.
-5. İstersen platform kutularını **Koleksiyonlar** bölümüne yapıştır. Bu işlem mevcut koleksiyonların yerine geçer, varsa önce dışa aktar.
+5. İstersen platform ve seri kartlarının metnini **Koleksiyonlar** bölümüne yapıştır. Bu işlem mevcut koleksiyonların yerine geçer, varsa önce dışa aktar.
 
 ## Nasıl güncellenir
 

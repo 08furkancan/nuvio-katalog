@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { denetle } from "../araclar/denetle.mjs";
-import { manifestYap, satirYaz } from "../src/yayin.mjs";
+import { manifestYap, satirYaz, seriYaz } from "../src/yayin.mjs";
 
 const ADRES = "https://ornek.test/katalog";
 const CINEMETA = "https://v3-cinemeta.strem.io/meta/";
@@ -147,6 +147,21 @@ test("aynı kimlik bir kez sorulur, en fazla 8 istek birlikte gider", async (t) 
   assert.equal(sahte.sorulan().length, 20);
   assert.equal(new Set(sahte.sorulan()).size, 20);
   assert.equal(enCok, 8);
+});
+
+test("seri kataloğu genre adresinden denetlenir: skip beklenmez, az içerik uyarısı yoktur", async (t) => {
+  const kok = await siteKur(t, [[satirBilgisi("netflix"), metalar(20)]]);
+  await seriYaz(kok, 9, metalar(3));
+  await writeFile(join(kok, "manifest.json"),
+    JSON.stringify(manifestYap([satirBilgisi("netflix")], [{ no: 9, ad: "Seri" }])));
+  const uzak = sahteGetir({ klasor: kok });
+  assert.deepEqual(await denetle({ kok: ADRES, getir: uzak.getir }), { hatalar: [], uyarilar: [] });
+  assert.ok(uzak.cagrilar.includes(`${ADRES}/catalog/movie/seri-9/genre=Filmler.json`));
+  assert.ok(!uzak.cagrilar.some((a) => a.includes("seri-9/skip")));
+  await rm(join(kok, "catalog/movie/seri-9/genre=Filmler.json"));
+  const { hatalar } = await denetle({ kok, getir: sahteGetir().getir });
+  assert.equal(hatalar.length, 1);
+  icerir(hatalar, "genre=Filmler.json", "dosya yok");
 });
 
 test("komut hata varsa 1, yoksa 0 ile çıkar", async (t) => {

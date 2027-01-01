@@ -62,10 +62,6 @@ function turSatiri(tur, tip, numaralar, bugun) {
 export function satirlariKur(platformlar, turler, numaralar, bugun, bolgeler) {
   return [
     ...platformlar.flatMap((p) => TIPLER.map((tip) => platformSatiri(p, tip, numaralar, bugun, bolgeler))),
-    {
-      id: "seri-filmler", ad: "Seri Filmler", type: "movie", grup: "seri", yerli: false,
-      enCok: null, sorgular: [],
-    },
     ...turler.flatMap((t) => TIPLER.map((tip) => turSatiri(t, tip, numaralar, bugun))),
   ];
 }

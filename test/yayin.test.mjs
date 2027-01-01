@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { mkdtemp, readFile, rm, access } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { metaYap, manifestYap, satirYaz, MANIFEST_KIMLIGI } from "../src/yayin.mjs";
+import { metaYap, manifestYap, satirYaz, seriYaz, MANIFEST_KIMLIGI } from "../src/yayin.mjs";
 
 const satir = { id: "netflix", ad: "Netflix", type: "movie" };
 const metalar = (n) => Array.from({ length: n }, (_, i) => ({ id: `tt${i}`, type: "movie", name: `F${i}`, poster: "p" }));
@@ -87,4 +87,22 @@ test("metada imdbRating yoktur, boş alan yazılmaz", () => {
   });
   const bos = { tmdb: 1, type: "series", ad: "X", afis: "a", arka: null, konu: "", yil: null, turler: [], pop: 0 };
   assert.deepEqual(metaYap(bos, "tmdb:1"), { id: "tmdb:1", type: "series", name: "X", poster: "a" });
+});
+
+test("seri: aynı içerikli iki dosya yazılır, sayfalama yoktur", async (t) => {
+  const kok = await kokAc(t);
+  const hepsi = metalar(150);
+  await seriYaz(kok, 9, hepsi);
+  assert.deepEqual(await oku(kok, "seri-9.json"), { metas: hepsi });
+  assert.deepEqual(await oku(kok, "seri-9", "genre=Filmler.json"), { metas: hepsi });
+  await yok(kok, "seri-9", "skip=100.json");
+});
+
+test("manifest: seriler satırlardan sonra, ana sayfada görünmeyen zorunlu türlü katalog olur", () => {
+  const m = manifestYap([satir], [{ no: 9, ad: "Seri Dokuz" }]);
+  assert.deepEqual(m.catalogs.map((k) => k.id), ["netflix", "seri-9"]);
+  assert.deepEqual(m.catalogs[1], {
+    type: "movie", id: "seri-9", name: "Seri Dokuz", showInHome: false,
+    extra: [{ name: "search", isRequired: true }, { name: "genre", isRequired: true }],
+  });
 });

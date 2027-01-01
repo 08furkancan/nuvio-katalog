@@ -2,6 +2,7 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
+import { SERI_TURU } from "../src/yayin.mjs";
 
 const CINEMETA = "https://v3-cinemeta.strem.io/meta";
 const CINEMETA_SINIRI = 8;
@@ -30,12 +31,16 @@ function rastgele(liste, adet) {
     () => kalan.splice(Math.floor(Math.random() * kalan.length), 1)[0]);
 }
 
-// Satırı boş sayfaya kadar gezer; öğe hatalarını ekler, kimlikleri döndürür.
-async function satirDenetle(oku, { type, id }, ad, hatalar) {
+const zorunluTur = (katalog) => katalog?.extra?.some((e) => e.name === "genre" && e.isRequired) ? SERI_TURU : null;
+
+// Satırı boş sayfaya kadar gezer (zorunlu türlü katalog tek sayfadır); öğe hatalarını ekler, kimlikleri döndürür.
+async function satirDenetle(oku, katalog, ad, hatalar) {
+  const { type, id } = katalog;
+  const tur = zorunluTur(katalog);
   const kimlikler = new Set();
   const yinelenen = new Set();
   let sayi = 0;
-  let yol = `catalog/${type}/${id}.json`;
+  let yol = tur ? `catalog/${type}/${id}/genre=${tur}.json` : `catalog/${type}/${id}.json`;
   for (;;) {
     let metas;
     try {
@@ -64,6 +69,7 @@ async function satirDenetle(oku, { type, id }, ad, hatalar) {
         hatalar.push(`${ad}: ${kim}: yinelenen kimlik`);
       }
     }
+    if (tur) return { sayi, kimlikler, tam: true };
     yol = `catalog/${type}/${id}/skip=${sayi}.json`;
   }
 }
@@ -106,7 +112,7 @@ export async function denetle({ kok, getir }) {
     const ad = `${katalog?.name} (${katalog?.type})`;
     const { sayi, kimlikler, tam } = await satirDenetle(oku, katalog ?? {}, ad, hatalar);
     // Yarım okunan satırın sayısı bilinmez.
-    if (tam && sayi < AZ_ICERIK) uyarilar.push(`${ad}: ${sayi} içerik`);
+    if (tam && sayi < AZ_ICERIK && !zorunluTur(katalog)) uyarilar.push(`${ad}: ${sayi} içerik`);
     const ttler = [...kimlikler].filter((k) => /^tt\d+$/.test(k));
     for (const tt of rastgele(ttler, ORNEK_SAYISI)) ornekler.set(`${katalog.type}/${tt}`, ad);
   }

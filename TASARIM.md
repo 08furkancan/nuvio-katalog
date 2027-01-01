@@ -79,10 +79,9 @@ Afişi olmayan içerik listeye girmez. Kimlik kuralı:
 
 "Ayrı" yazan her satır iki satırdır, alt alta: önce Filmler, hemen altında Diziler (Netflix film, Netflix dizi, Prime film...). Kullanıcı sırayı Nuvio'dan değiştirebilir.
 
-1. **Yabancı Platformlar** ve **Yerli Platformlar** (ayrı): platform kutuları. Bunlar Nuvio koleksiyonudur ve kurulumda bir kez yapıştırılır. Kutuya basınca o platformun listesi açılır.
+1. **Popüler Platformlar**, **Yerli Platformlar** ve **En İyi Film Serileri**: kartlar. Bunlar Nuvio koleksiyonudur ve kurulumda yapıştırılır. Platform kartına basınca o platformun filmleri ve dizileri, seri kartına basınca serinin filmleri açılır. Platform kartları geniştir ve resimleri bizimdir (`ayar/kart`), çünkü Nuvio geniş kartta resmi kırpıyor. Seri ölçütü: çıkmış en az 3 film, toplam en az 10.000 oy ve oy ağırlıklı en az 6,5 puan; toplam oya göre en çok 30 seri. Seri kartı TMDB'ye değil eklentinin kendi kataloğuna bağlanır, çünkü filmler çıkış sırasıyla gelmelidir; bir kez yayınlanan seri kataloğu, yapıştırılmış kart boş kalmasın diye sonraki gecelerde de üretilir.
 2. **Platform satırları** (ayrı): Netflix, Amazon Prime Video, Disney+, HBO MAX, Apple TV+, Hulu, Paramount+, Peacock, Mubi, Tabii, Exxen, GAIN, Puhutv, TV+.
-3. **Seri Filmler** (tek satır): film serilerine ait filmler, aynı seri yan yana ve çıkış sırasında. En popüler 500 seri, seriler arası sıra popülerliğe göre.
-4. **Türler** (ayrı): Aksiyon, Animasyon, Belgesel, Bilim Kurgu, Biyografi, Dedektif/Gizem, Drama, Epik/Destansı, Erotik, Fantastik, Gençlik, Gerilim, Kara Film, Komedi, Korku, Macera, Müzikal, Polisiye/Suç, Psikolojik, Romantik, Savaş, Spor, Tarihi/Dönemsel, Vahşi Batı, Yerli/Bölgesel, Zombi/Kıyamet Sonrası.
+3. **Türler** (ayrı): Aksiyon, Animasyon, Belgesel, Bilim Kurgu, Biyografi, Dedektif/Gizem, Drama, Epik/Destansı, Erotik, Fantastik, Gençlik, Gerilim, Kara Film, Komedi, Korku, Macera, Müzikal, Polisiye/Suç, Psikolojik, Romantik, Savaş, Spor, Tarihi/Dönemsel, Vahşi Batı, Yerli/Bölgesel, Zombi/Kıyamet Sonrası.
 
 Satır adı "Netflix", "Korku" gibi yazılır, film/dizi ayrımını Nuvio'nun tür eki gösterir. Kimlikler kalıcıdır (`netflix`, `tur-korku`), sonradan değiştirilmez, çünkü Nuvio sıralama tercihlerini kimliğe bağlar.
 
@@ -105,8 +104,9 @@ Satır adı "Netflix", "Korku" gibi yazılır, film/dizi ayrımını Nuvio'nun t
 ### Doluluk ve sıralama
 
 - Platform satırlarında listenin tamamı, tür satırlarında sorgu başına en çok 5.000 içerik (ana liste ve son 60 günde çıkanlar). TMDB bir sorguda en çok 10.000 sonuç verir, aşan liste yıllara bölünerek çekilir.
-- Sıra: TMDB güncel popülerliği. Oy eşiği yoktur, yeni çıkanlar hemen görünür.
-- İçeriği olmayan satır boş liste olarak yayınlanır, Nuvio boş satırı kendisi gizler. Böylece platform kutuları hiçbir zaman kayıp listeye bağlanmaz. 20'den az içeriği olan satır gecelik raporda uyarı olarak görünür.
+- Sıra: türlerde TMDB güncel popülerliği; platformlarda da popülerlik, ama platformun kendi yapımı olmayan ve Türkiye'de bulunmayan içerikte ülke payıyla çarpılır. Oy eşiği yoktur, yeni çıkanlar hemen görünür.
+- Her içerik tek platform satırında durur (`src/yerlestir.mjs`): platformun kendi yapımı → Türkiye'de bulunduğu platform → en çok ülkede sunan platform. Kendi yapımı dizilerde ağdan, filmlerde yapımcı şirketten anlaşılır.
+- İçeriği olmayan satır boş liste olarak yayınlanır, Nuvio boş satırı kendisi gizler. Böylece platform kartları hiçbir zaman kayıp listeye bağlanmaz. 20'den az içeriği olan satır gecelik raporda uyarı olarak görünür.
 - Türkçe ad ve konu kullanılır. Türkçe konu yoksa İngilizcesi, o da yoksa var olan herhangi bir dildeki.
 
 ## Ayrıntı sayfası
@@ -121,7 +121,7 @@ Satırlardaki afişlerde puan yoktur. Eklenti `imdbRating` alanını boş bırak
 ## Güncellik ve güvenlik ağı
 
 - Gecelik iş hata verirse hiçbir şey yayınlanmaz, son çalışan listeler kalır. GitHub e-postayla haber verir.
-- Bir satır önceki geceye göre yarıdan fazla küçülürse o satırın eski hâli korunur ve raporda yazılır. Üç gece üst üste küçük kalırsa yeni hâli kabul edilir.
+- Bir satır önceki geceye göre yarıdan fazla küçülürse o satırın eski hâli korunur ve raporda yazılır. Üç gece üst üste küçük kalırsa yeni hâli kabul edilir. Platform kuralı değişince (`PLATFORM_KURALI`) platform satırları o gece kıyaslanmaz.
 - Gecelik iş depoya küçük bir durum kaydı yazar. Böylece 60 günlük durma kuralı işlemez.
 - TMDB anahtarı yalnızca GitHub'ın gizli alanında durur. Koda, kayıtlara veya yayınlanan dosyalara yazılmaz.
 
@@ -130,7 +130,7 @@ Satırlardaki afişlerde puan yoktur. Eklenti `imdbRating` alanını boş bırak
 1. Ücretsiz TMDB anahtarı almak ve GitHub'daki gizli alana kendisi girmek.
 2. Nuvio'da linki eklemek. Cinemeta yoksa onu da eklemek.
 3. Nuvio'da TMDB ayarını açıp dili Türkçe yapmak. Nuvio anahtar isterse aynı TMDB anahtarı girilir.
-4. Platform kutuları için hazır metni Koleksiyonlar bölümüne yapıştırmak. Zaten koleksiyonu varsa önce dışa aktarmalı, çünkü yapıştırma eskilerin yerine geçer.
+4. Platform ve seri kartları için hazır metni Koleksiyonlar bölümüne yapıştırmak. Zaten koleksiyonu varsa önce dışa aktarmalı, çünkü yapıştırma eskilerin yerine geçer.
 
 Linkin kök sayfasında bu adımlar ve kopyala düğmeleri bulunur.
 
@@ -139,7 +139,7 @@ Linkin kök sayfasında bu adımlar ve kopyala düğmeleri bulunur.
 - Link Nuvio'ya eklenince hata vermeden tüm satırlar listelenir.
 - Seçilen üç platform ve üç türde 100'den sonraki sayfalar açılır, liste sonunda hata çıkmaz.
 - Her satırdan rastgele 5 içerik doğru türdedir ve ayrıntı sayfası açılır.
-- Link, kutular ve ayrıntı sayfası kullanıcının kendi Nuvio'sunda denenir. Nuvio'nun telefon kaynağı okundu, televizyon ve Windows sürümleri ayrıca doğrulanmadı.
+- Link, kartlar ve ayrıntı sayfası kullanıcının kendi Nuvio'sunda denenir. Nuvio'nun telefon kaynağı okundu, televizyon ve Windows sürümleri ayrıca doğrulanmadı.
 - Yayın toplamı 1 GB'ın belirgin altındadır (tahmin: 200 MB'tan az).
 - TMDB anahtarı yayınlanan dosyalarda ve kayıtlarda aranır, bulunmaz.
 
@@ -149,4 +149,4 @@ Linkin kök sayfasında bu adımlar ve kopyala düğmeleri bulunur.
 - TMDB platform, yapımcı ve anahtar kelime numaraları. Tahmin edilmez, TMDB'den adıyla doğrulanır.
 - Gecelik çalışma saati.
 - Kimlik kayıtlarının depoda nasıl saklanacağı.
-- Platform kutularının görselleri.
+- Platform kartlarının görselleri.
