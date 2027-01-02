@@ -1,4 +1,4 @@
-import { MANIFEST_KIMLIGI, SERI_TURU } from "./yayin.mjs";
+import { MANIFEST_KIMLIGI, SERI_KATALOGU } from "./yayin.mjs";
 import { SIRALAMALAR } from "./siralama.mjs";
 
 const PLATFORM_KOLEKSIYONLARI = [
@@ -39,16 +39,22 @@ function platformKarti(koleksiyonId, p, numaralar, siteKoku, siralamalar) {
 const seriKarti = ({ no, ad, afis }) => ({
   id: `seri-${no}`,
   title: ad,
-  coverImageUrl: afis,
+  coverImageUrl: afis.replace("/t/p/w500", "/t/p/w342"),
   tileShape: "poster",
-  hideTitle: false,
-  sources: [{ provider: "addon", addonId: MANIFEST_KIMLIGI, type: "movie", catalogId: `seri-${no}`, genre: SERI_TURU }],
+  sources: [{ provider: "addon", addonId: MANIFEST_KIMLIGI, type: "movie", catalogId: SERI_KATALOGU, genre: String(no) }],
 });
+
+// Yapıştırılan metin şişmesin: girinti yok, her koleksiyon ve kart ayrı satırda.
+export function koleksiyonMetni(koleksiyonlar) {
+  const satirlar = koleksiyonlar.map(({ folders, ...ust }) =>
+    `${JSON.stringify(ust).slice(0, -1)},"folders":[\n${folders.map((f) => JSON.stringify(f)).join(",\n")}\n]}`);
+  return `[\n${satirlar.join(",\n")}\n]`;
+}
 
 export function koleksiyonlariYap(platformlar, { numaralar, seriler = [], siteKoku, siralamalar }) {
   const liste = PLATFORM_KOLEKSIYONLARI.map(({ id, title, yerli }) => koleksiyon(id, title,
     platformlar.filter((p) => p.yerli === yerli)
       .map((p) => platformKarti(id, p, numaralar, siteKoku, siralamalar))));
-  if (seriler.length) liste.push(koleksiyon("film-serileri", "En İyi Film Serileri", seriler.map(seriKarti)));
+  if (seriler.length) liste.push(koleksiyon("film-serileri", "Film Serileri", seriler.map(seriKarti)));
   return liste;
 }

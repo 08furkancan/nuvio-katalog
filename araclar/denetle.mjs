@@ -2,10 +2,11 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
-import { SERI_TURU } from "../src/yayin.mjs";
+import { SERI_KATALOGU, SERI_TURU } from "../src/yayin.mjs";
 
 const CINEMETA = "https://v3-cinemeta.strem.io/meta";
 const CINEMETA_SINIRI = 8;
+const SERI_SINIRI = 8;
 const ZAMAN_ASIMI = 20_000;
 const AZ_ICERIK = 20;
 const ORNEK_SAYISI = 5;
@@ -40,9 +41,10 @@ const secenekler = (katalog) =>
 
 // Satırı boş sayfaya kadar gezer (zorunlu türlü katalog tek sayfadır); öğe hatalarını ekler, kimlikleri döndürür.
 // secenek: satırın sıralama sekmesi, adreste kullanılacağı biçimde.
-async function satirDenetle(oku, katalog, ad, hatalar, secenek) {
+// tek: adres tek sayfadır (seri kartı).
+async function satirDenetle(oku, katalog, ad, hatalar, secenek, tek = false) {
   const { type, id } = katalog;
-  const tur = zorunluTur(katalog);
+  const tur = tek ? null : zorunluTur(katalog);
   const kimlikler = new Set();
   const yinelenen = new Set();
   let sayi = 0;
@@ -77,9 +79,36 @@ async function satirDenetle(oku, katalog, ad, hatalar, secenek) {
         hatalar.push(`${ad}: ${kim}: yinelenen kimlik`);
       }
     }
-    if (tur) return { sayi, kimlikler, tam: true };
+    if (tur || tek) return { sayi, kimlikler, tam: true };
     yol = `catalog/${type}/${id}/${ek}skip=${sayi}.json`;
   }
+}
+
+// Tek seri kataloğunun adresleri koleksiyon metnindeki kartlardan gelir; kimlikleri döndürür.
+async function serileriDenetle(oku, katalog, ad, hatalar) {
+  const kimlikler = new Set();
+  let nolar;
+  try {
+    nolar = [...new Set((await oku("koleksiyonlar.json"))
+      .flatMap((k) => k.folders).flatMap((f) => f.sources)
+      .filter((s) => s.catalogId === SERI_KATALOGU).map((s) => s.genre))];
+    if (!nolar.length) throw new Error("seri kartı yok");
+  } catch (hata) {
+    hatalar.push(`${ad}: koleksiyonlar.json: ${sorun(hata)}`);
+    return kimlikler;
+  }
+  // Sabit sayıda işçi aynı listeden çeker.
+  const kalan = nolar.values();
+  const isci = async () => {
+    for (const no of kalan) {
+      const kart = `${ad} kart ${no}`;
+      const sonuc = await satirDenetle(oku, katalog, kart, hatalar, no, true);
+      if (sonuc.tam && !sonuc.sayi) hatalar.push(`${kart}: boş liste`);
+      for (const kimlik of sonuc.kimlikler) kimlikler.add(kimlik);
+    }
+  };
+  await Promise.all(Array.from({ length: SERI_SINIRI }, isci));
+  return kimlikler;
 }
 
 async function cinemetaDenetle(ornekler, getir, uyarilar) {
@@ -118,13 +147,20 @@ export async function denetle({ kok, getir }) {
   }
 
   const ornekler = new Map();
+  const ornekle = (type, kimlikler, ad) => {
+    const ttler = [...kimlikler].filter((k) => /^tt\d+$/.test(k));
+    for (const tt of rastgele(ttler, ORNEK_SAYISI)) ornekler.set(`${type}/${tt}`, ad);
+  };
   for (const katalog of kataloglar) {
     const ad = `${katalog?.name} (${katalog?.type})`;
+    if (katalog?.id === SERI_KATALOGU) {
+      ornekle(katalog.type, await serileriDenetle(oku, katalog, ad, hatalar), ad);
+      continue;
+    }
     const { sayi, kimlikler, tam } = await satirDenetle(oku, katalog ?? {}, ad, hatalar);
     // Yarım okunan satırın sayısı bilinmez.
     if (tam && sayi < AZ_ICERIK && !zorunluTur(katalog)) uyarilar.push(`${ad}: ${sayi} içerik`);
-    const ttler = [...kimlikler].filter((k) => /^tt\d+$/.test(k));
-    for (const tt of rastgele(ttler, ORNEK_SAYISI)) ornekler.set(`${katalog.type}/${tt}`, ad);
+    ornekle(katalog?.type, kimlikler, ad);
     for (const secenek of secenekler(katalog)) {
       await satirDenetle(oku, katalog, `${ad} ${secenek}`, hatalar, kodla(secenek));
     }

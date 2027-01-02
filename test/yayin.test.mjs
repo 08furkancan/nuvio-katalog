@@ -92,19 +92,26 @@ test("metada imdbRating yoktur, boş alan yazılmaz", () => {
 test("seri: aynı içerikli iki dosya yazılır, sayfalama yoktur", async (t) => {
   const kok = await kokAc(t);
   const hepsi = metalar(150);
-  await seriYaz(kok, 9, hepsi);
+  await seriYaz(kok, 9, hepsi, { eski: true });
+  assert.deepEqual(await oku(kok, "seri", "genre=9.json"), { metas: hepsi });
   assert.deepEqual(await oku(kok, "seri-9.json"), { metas: hepsi });
   assert.deepEqual(await oku(kok, "seri-9", "genre=Filmler.json"), { metas: hepsi });
   await yok(kok, "seri-9", "skip=100.json");
+  await seriYaz(kok, 10, hepsi);
+  assert.deepEqual(await oku(kok, "seri", "genre=10.json"), { metas: hepsi });
+  await yok(kok, "seri-10.json");
 });
 
-test("manifest: seriler satırlardan sonra, ana sayfada görünmeyen zorunlu türlü katalog olur", () => {
-  const m = manifestYap([satir], [{ no: 9, ad: "Seri Dokuz" }]);
-  assert.deepEqual(m.catalogs.map((k) => k.id), ["netflix", "seri-9"]);
-  assert.deepEqual(m.catalogs[1], {
-    type: "movie", id: "seri-9", name: "Seri Dokuz", showInHome: false,
+test("manifest: seriler satırlardan sonra tek katalogdur, eskilerin kendi kataloğu da kalır", () => {
+  const dokuz = { no: 9, ad: "Seri Dokuz" };
+  const gizli = (id, name) => ({
+    type: "movie", id, name, showInHome: false,
     extra: [{ name: "search", isRequired: true }, { name: "genre", isRequired: true }],
   });
+  const m = manifestYap([satir], [dokuz, { no: 10, ad: "Seri On" }], [dokuz]);
+  assert.deepEqual(m.catalogs.map((k) => k.id), ["netflix", "seri", "seri-9"]);
+  assert.deepEqual(m.catalogs.slice(1), [gizli("seri", "Film Serileri"), gizli("seri-9", "Seri Dokuz")]);
+  assert.deepEqual(manifestYap([satir], []).catalogs.map((k) => k.id), ["netflix"]);
 });
 
 test("sıralama: genre dosyaları sayfalanır, sonda boş sayfa vardır; boş listede tek boş dosya", async (t) => {

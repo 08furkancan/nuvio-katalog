@@ -23,9 +23,12 @@ const trendler = (ogeler, trend) => ogeler
   .filter((o) => trend.has(o.tmdb))
   .sort((a, b) => trend.get(a.tmdb) - trend.get(b.tmdb));
 
-// Ana satır: haftanın trendleri başta, kalanlar popüler sırada. Hiçbir içerik düşmez.
-export const trendleBaslat = (ogeler, trend) =>
-  [...trendler(ogeler, trend), ...ogeler.filter((o) => !trend.has(o.tmdb))];
+// Ana satır: elle öne alınanlar, haftanın trendleri, sonra popüler sırada kalanlar. Hiçbir içerik düşmez.
+export function trendleBaslat(ogeler, trend, one = []) {
+  const oneAlinan = new Set(one.flatMap((no) => ogeler.find((o) => o.tmdb === no) ?? []));
+  const kalan = ogeler.filter((o) => !oneAlinan.has(o));
+  return [...oneAlinan, ...trendler(kalan, trend), ...kalan.filter((o) => !trend.has(o.tmdb))];
+}
 
 export function siralamalariYap(ogeler, { trend, bugun }) {
   const yerliler = ogeler.filter((o) => o.yerli);

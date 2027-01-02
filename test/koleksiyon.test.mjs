@@ -2,8 +2,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import { platformlar as ayarPlatformlar } from "../ayar/platformlar.mjs";
-import { koleksiyonlariYap } from "../src/koleksiyon.mjs";
-import { manifestYap, SERI_TURU } from "../src/yayin.mjs";
+import { koleksiyonMetni, koleksiyonlariYap } from "../src/koleksiyon.mjs";
+import { manifestYap } from "../src/yayin.mjs";
 
 const platformlar = [
   { id: "netflix", ad: "Netflix", yerli: false },
@@ -18,9 +18,9 @@ const seriler = [
 const SITE = "https://ornek.test/katalog";
 const yap = (ek = {}) => koleksiyonlariYap(platformlar, { numaralar, seriler, siteKoku: SITE, ...ek });
 
-test("üç koleksiyon, sırayla: Popüler Platformlar, Yerli Platformlar, En İyi Film Serileri", () => {
+test("üç koleksiyon, sırayla: Popüler Platformlar, Yerli Platformlar, Film Serileri", () => {
   const k = yap();
-  assert.deepEqual(k.map((x) => x.title), ["Popüler Platformlar", "Yerli Platformlar", "En İyi Film Serileri"]);
+  assert.deepEqual(k.map((x) => x.title), ["Popüler Platformlar", "Yerli Platformlar", "Film Serileri"]);
   assert.deepEqual(k.map((x) => x.id), ["populer-platformlar", "yerli-platformlar", "film-serileri"]);
   assert.deepEqual(k.map((x) => x.folders.map((f) => f.title)),
     [["Netflix", "Hulu"], ["Exxen"], ["Harry Potter", "Yıldız Savaşları"]]);
@@ -57,16 +57,24 @@ test("seri kartı eklentinin kendi seri kataloğuna bağlıdır", () => {
   assert.deepEqual(kart, {
     id: "seri-1241",
     title: "Harry Potter",
-    coverImageUrl: "https://image.tmdb.org/t/p/w500/hp.jpg",
+    coverImageUrl: "https://image.tmdb.org/t/p/w342/hp.jpg",
     tileShape: "poster",
-    hideTitle: false,
     sources: [{
-      provider: "addon", addonId: "nuvio.katalog.tr", type: "movie", catalogId: "seri-1241", genre: "Filmler",
+      provider: "addon", addonId: "nuvio.katalog.tr", type: "movie", catalogId: "seri", genre: "1241",
     }],
   });
   const katalog = manifestYap([], seriler).catalogs[0];
   assert.equal(katalog.id, kart.sources[0].catalogId);
-  assert.equal(kart.sources[0].genre, SERI_TURU);
+});
+
+test("koleksiyon metni geçerli JSON'dur, girintisizdir, her koleksiyon ve kart ayrı satırdadır", () => {
+  const koleksiyonlar = yap();
+  const metin = koleksiyonMetni(koleksiyonlar);
+  assert.deepEqual(JSON.parse(metin), koleksiyonlar);
+  const satirlar = metin.split("\n");
+  assert.equal(satirlar.filter((s) => s.includes('"folders":[')).length, 3);
+  assert.equal(satirlar.filter((s) => s.includes('"tileShape"')).length, 5);
+  assert.ok(satirlar.every((s) => !s.startsWith(" ")));
 });
 
 test("seri yoksa seri koleksiyonu yazılmaz", () => {

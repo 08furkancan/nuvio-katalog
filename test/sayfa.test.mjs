@@ -27,7 +27,7 @@ test("sayfada adımlar, uyarı, Cinemeta adresi ve güncelleme tarihi vardır", 
   assert.ok(html.indexOf(uyari) > 0 && html.indexOf(uyari) < html.indexOf('id="kutular"'));
   assert.ok(html.includes("https://v3-cinemeta.strem.io/manifest.json"));
   assert.ok(html.includes("4. Platform ve seri kartları (İsteğe bağlı)"));
-  assert.ok(html.includes("En İyi Film Serileri"));
+  assert.ok(html.includes("<strong>Film Serileri</strong>"));
   assert.ok(html.includes("yeni eklenen serilerin kartını görmek için metni yeniden kopyalamak gerekir"));
   assert.ok(html.includes("Kart metnini kopyala"));
   assert.ok(html.includes("2027-01-01"));

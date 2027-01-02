@@ -10,6 +10,9 @@ const parca = (id, ek = {}) => ({
   vote_count: 5000, vote_average: 7, ...ek,
 });
 // Varsayılan olarak ölçütü geçen seri: 3 film, 15000 oy, 7 puan.
+const oylu = (no, vote_count, ek = {}, adet = 3) => seri(no, {
+  parts: Array.from({ length: adet }, (_, i) => parca(no * 10 + i + 1, { vote_count, ...ek })),
+});
 const seri = (no, ek = {}) => ({
   name: `Seri ${no}`, poster_path: `/s${no}.jpg`,
   parts: [1, 2, 3].map((i) => parca(no * 10 + i)), ...ek,
@@ -76,17 +79,25 @@ test("film adı ve konu yedeği ile seri adı tek en-US isteğiyle gelir", async
   assert.deepEqual(cagrilar.map((c) => c.language), ["tr-TR", "en-US"]);
 });
 
-test("ölçüt sınırları: 3 film, 10000 oy ve 6.5 puan dahil", async () => {
-  const uc = (oylar, puanlar) => oylar.map((vote_count, i) => parca(i + 1, { vote_count, vote_average: puanlar[i] }));
+test("ölçüt sınırları: 2 film ve 1000 oy dahil, puan sınırı yoktur", async () => {
+  const oylar = (...o) => o.map((vote_count, i) => parca(i + 1, { vote_count, vote_average: 2 }));
   const { sonuc } = await cek({
-    1: seri(1, { parts: uc([4000, 3000, 3000], [6.5, 6.5, 6.5]) }),
-    2: seri(2, { parts: uc([4000, 3000, 2999], [9, 9, 9]) }),
-    3: seri(3, { parts: uc([4000, 3000, 3000], [6.4, 6.5, 6.5]) }),
-    4: seri(4, { parts: [parca(41, { vote_count: 20000 }), parca(42, { vote_count: 20000 })] }),
-    // Ağırlıklı ortalama: düz ortalama 6'dır, oy ağırlığıyla 7.7.
-    5: seri(5, { parts: uc([18000, 1000, 1000], [8, 5, 5]) }),
+    1: seri(1, { parts: oylar(500, 500) }),
+    2: seri(2, { parts: oylar(500, 499) }),
+    3: seri(3, { parts: oylar(90000) }),
   });
-  assert.deepEqual(nolar(sonuc), [5, 1]);
+  assert.deepEqual(nolar(sonuc), [1]);
+});
+
+test("yerli seride (yarıdan fazlası Türkçe) 10 oy yeter", async () => {
+  const oylar = (diller, o) => diller.map((original_language, i) => parca(i + 1, { original_language, vote_count: o[i] }));
+  const { sonuc } = await cek({
+    1: seri(1, { parts: oylar(["tr", "tr"], [5, 5]) }),
+    2: seri(2, { parts: oylar(["tr", "tr"], [5, 4]) }),
+    3: seri(3, { parts: oylar(["tr", "en"], [500, 499]) }),
+    4: seri(4, { parts: oylar(["tr", "tr", "en"], [4, 3, 3]) }),
+  });
+  assert.deepEqual(nolar(sonuc).sort(), [1, 4]);
 });
 
 test("yetişkin, afişsiz, tarihsiz ve çıkmamış film sayılmaz", async () => {
@@ -94,18 +105,53 @@ test("yetişkin, afişsiz, tarihsiz ve çıkmamış film sayılmaz", async () =>
     { adult: true }, { poster_path: null }, { release_date: "" }, { release_date: "2027-01-02" },
   ];
   const tr = Object.fromEntries(disi.map((ek, i) => [i + 1,
-    seri(i + 1, { parts: [parca(1), parca(2), parca(3, { ...ek, vote_count: 90000 })] })]));
+    seri(i + 1, { parts: [parca(1), parca(3, { ...ek, vote_count: 90000 })] })]));
   tr[9] = seri(9, { parts: [parca(91), parca(92), parca(93, { release_date: BUGUN })] });
   assert.deepEqual(nolar((await cek(tr)).sonuc), [9]);
 });
 
-test("sıra toplam oya göre azalan, eşitlikte numara artan; en çok enCokSeri seçilir", async () => {
-  const oylu = (no, vote_count) => seri(no, { parts: [1, 2, 3].map((i) => parca(no * 10 + i, { vote_count })) });
-  const tr = { 3: oylu(3, 5000), 1: oylu(1, 5000), 2: oylu(2, 9000) };
-  assert.deepEqual(nolar((await cek(tr, { nolar: [3, 1, 2] })).sonuc), [2, 1, 3]);
-  assert.deepEqual(nolar((await cek(tr, { enCokSeri: 2 })).sonuc), [2, 1]);
+test("sıra ağırlıklı puana göre; eşitlikte toplam oy azalan, sonra numara artan; tavan yoktur", async () => {
+  const tr = {
+    1: oylu(1, 400, { vote_average: 10 }),
+    2: oylu(2, 9000, { vote_average: 8 }),
+    // Ağırlık film başına oydur: çok filmli seri toplam oyla öne geçmez.
+    3: oylu(3, 1500, { vote_average: 8 }, 30),
+    // Puanı tam ortalama olanlar eşittir.
+    6: oylu(6, 5000, { vote_average: 6.5 }),
+    5: oylu(5, 5000, { vote_average: 6.5 }),
+    4: oylu(4, 9000, { vote_average: 6.5 }),
+    7: oylu(7, 9000, { vote_average: 5 }),
+  };
+  assert.deepEqual(nolar((await cek(tr)).sonuc), [2, 3, 1, 4, 5, 6, 7]);
   const cok = Object.fromEntries(Array.from({ length: 105 }, (_, i) => [i + 1, seri(i + 1)]));
-  assert.equal((await cek(cok)).sonuc.length, 30);
+  assert.equal((await cek(cok)).sonuc.length, 105);
+});
+
+test("oyu olmayan sabit seri sıralamayı bozmaz: ortalama puanla yerleşir", async () => {
+  const tr = { 1: oylu(1, 5000, { vote_average: 5 }), 2: oylu(2, 0), 3: oylu(3, 5000, { vote_average: 8 }) };
+  assert.deepEqual(nolar((await cek(tr, { sabit: [2] })).sonuc), [3, 2, 1]);
+});
+
+test("liste numaraları filmlerden bağımsız adaydır; alt seri numarası ana seriye dönüşür", async () => {
+  const tr = { 1: seri(1), 2: seri(2), 3: seri(3), 4: seri(4) };
+  const ekler = new Map([[3, { seriler: [4] }]]);
+  const { sonuc, cagrilar } = await cek(tr, { nolar: [1], enCokAday: 1, liste: [2, 4, 1, 8], ekler });
+  assert.deepEqual(sonuc.map((s) => [s.no, s.secili, s.filmler.length]), [[3, true, 6], [1, true, 3], [2, true, 3]]);
+  assert.deepEqual(cagrilar.map((c) => c.yol), [1, 2, 3, 4, 8].map((no) => `/collection/${no}`));
+});
+
+test("aynı ada düşen kartlara ilk filmin yılı eklenir; seçilmeyen kopya kıyasa girmez", async () => {
+  const yilli = (no, name, yil) => seri(no, {
+    name, parts: [parca(no * 10 + 1, { release_date: `${yil}-01-01` }), parca(no * 10 + 2, { release_date: "2020-01-01" })],
+  });
+  const { sonuc } = await cek({
+    1: yilli(1, "Çığlık Koleksiyonu", 1996),
+    2: yilli(2, "ÇIĞLIK", 1981),
+    3: yilli(3, "Testere", 2004),
+    4: seri(4, { name: "Testere", parts: [parca(41)] }),
+  }, { sabit: [4] });
+  assert.deepEqual(Object.fromEntries(sonuc.map((s) => [s.no, s.ad])),
+    { 1: "Çığlık (1996)", 2: "ÇIĞLIK (1981)", 3: "Testere", 4: "Testere" });
 });
 
 test("adaylar popülerlik sırasıyla, en çok enCokAday tanesi çekilir; bulunamayan atlanır", async () => {
@@ -121,11 +167,6 @@ test("sabit seri ölçütü geçmese, aday olmasa da döner ama seçilmez; filmi
   assert.deepEqual(cagrilar.map((c) => c.yol), [1, 2, 3, 4].map((no) => `/collection/${no}`));
 });
 
-test("tavan dışında kalan sabit seri döner ama seçilmez", async () => {
-  const { sonuc } = await cek({ 1: seri(1), 2: seri(2) }, { enCokSeri: 1, sabit: [2] });
-  assert.deepEqual(sonuc.map((s) => [s.no, s.secili]), [[1, true], [2, false]]);
-});
-
 test("addaki seri ekleri temizlenir", async () => {
   const ornekler = [
     ["Harry Potter Koleksiyonu", "Harry Potter"],
@@ -138,6 +179,17 @@ test("addaki seri ekleri temizlenir", async () => {
     ["Yüzüklerin Efendisi - Serisi", "Yüzüklerin Efendisi"],
     ["Avatar: Koleksiyonu", "Avatar"],
     ["[Seri]", "[Seri]"],
+    ["Kolpaçino Film Serisi", "Kolpaçino"],
+    ["Sissi Filmreihe", "Sissi"],
+    ["Winnetou Kollektion", "Winnetou"],
+    ["Alacakaranlık - Saga", "Alacakaranlık"],
+    ["Predator – Saga", "Predator"],
+    ["Infinity Saga", "Infinity"],
+    ["Recep İvedik Seri", "Recep İvedik"],
+    ["Bad Boys Film Series", "Bad Boys"],
+    ["Shrek [Animasyon-Seri]", "Shrek (Animasyon)"],
+    ["Mumya (Yeni Seri)", "Mumya (Yeni Seri)"],
+    ["Hobbit Üçlemesi", "Hobbit Üçlemesi"],
   ];
   const tr = Object.fromEntries(ornekler.map(([name], i) => [i + 101, seri(i + 101, { name })]));
   const { sonuc } = await cek(tr);

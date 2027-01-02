@@ -26,6 +26,12 @@ test("trendleBaslat: trendler başta, kalanlar girdi sırasında, kimse düşmez
   assert.deepEqual(nolar(trendleBaslat([oge(1), oge(2)], new Map())), [1, 2]);
 });
 
+test("trendleBaslat: öne alınanlar verilen sırayla en başta; olmayan yok sayılır, kopya olmaz", () => {
+  const ogeler = [oge(1), oge(2), oge(3), oge(4)];
+  const trend = new Map([[3, 0], [2, 1]]);
+  assert.deepEqual(nolar(trendleBaslat(ogeler, trend, [4, 99, 2, 4])), [4, 2, 3, 1]);
+});
+
 test("Yeni: tarihe göre azalan, gelecek ve tarihsiz yok, eşitlikte girdi sırası", () => {
   const ogeler = [
     oge(1, { tarih: "2020-01-01" }), oge(2, { tarih: "2027-01-02" }), oge(3, { tarih: null }),

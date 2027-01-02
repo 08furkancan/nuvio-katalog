@@ -7,6 +7,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { denetle } from "../araclar/denetle.mjs";
 import { manifestYap, satirYaz, seriYaz, siralamaYaz } from "../src/yayin.mjs";
+import { koleksiyonMetni, koleksiyonlariYap } from "../src/koleksiyon.mjs";
 
 const ADRES = "https://ornek.test/katalog";
 const CINEMETA = "https://v3-cinemeta.strem.io/meta/";
@@ -151,9 +152,9 @@ test("aynı kimlik bir kez sorulur, en fazla 8 istek birlikte gider", async (t) 
 
 test("seri kataloğu genre adresinden denetlenir: skip beklenmez, az içerik uyarısı yoktur", async (t) => {
   const kok = await siteKur(t, [[satirBilgisi("netflix"), metalar(20)]]);
-  await seriYaz(kok, 9, metalar(3));
+  await seriYaz(kok, 9, metalar(3), { eski: true });
   await writeFile(join(kok, "manifest.json"),
-    JSON.stringify(manifestYap([satirBilgisi("netflix")], [{ no: 9, ad: "Seri" }])));
+    JSON.stringify(manifestYap([satirBilgisi("netflix")], [], [{ no: 9, ad: "Seri" }])));
   const uzak = sahteGetir({ klasor: kok });
   assert.deepEqual(await denetle({ kok: ADRES, getir: uzak.getir }), { hatalar: [], uyarilar: [] });
   assert.ok(uzak.cagrilar.includes(`${ADRES}/catalog/movie/seri-9/genre=Filmler.json`));
@@ -162,6 +163,50 @@ test("seri kataloğu genre adresinden denetlenir: skip beklenmez, az içerik uya
   const { hatalar } = await denetle({ kok, getir: sahteGetir().getir });
   assert.equal(hatalar.length, 1);
   icerir(hatalar, "genre=Filmler.json", "dosya yok");
+});
+
+// Manifestte tek `seri` kataloğu, koleksiyon metninde kart başına bir tür.
+async function seriSitesi(t, seriler) {
+  const kok = await siteKur(t, []);
+  for (const [no, metas] of seriler) await seriYaz(kok, no, metas);
+  await writeFile(join(kok, "manifest.json"), JSON.stringify(manifestYap([], seriler)));
+  const kartlar = seriler.map(([no]) => ({ no, ad: `Seri ${no}`, afis: "a" }));
+  await writeFile(join(kok, "koleksiyonlar.json"),
+    koleksiyonMetni(koleksiyonlariYap([], { numaralar: {}, seriler: kartlar })));
+  return kok;
+}
+
+test("seri kartlarının hepsi denetlenir, en fazla 8 birlikte; Cinemeta'ya katalogdan toplam 5 sorulur", async (t) => {
+  const kok = await seriSitesi(t, Array.from({ length: 20 }, (_, i) => [i + 1, metalar(3, { ilk: i * 3 })]));
+  let calisan = 0;
+  let enCok = 0;
+  const sahte = sahteGetir({ klasor: kok });
+  const getir = async (adres) => {
+    if (!adres.includes("genre=")) return sahte.getir(adres);
+    enCok = Math.max(enCok, ++calisan);
+    await new Promise((devam) => setTimeout(devam, 5));
+    calisan--;
+    return sahte.getir(adres);
+  };
+  assert.deepEqual(await denetle({ kok: ADRES, getir }), { hatalar: [], uyarilar: [] });
+  assert.equal(sahte.cagrilar.filter((a) => a.includes("/catalog/movie/seri/genre=")).length, 20);
+  assert.equal(sahte.sorulan().length, 5);
+  assert.equal(enCok, 8);
+});
+
+test("eksik ya da boş seri dosyası ve okunamayan ya da kartsız koleksiyon metni hatadır", async (t) => {
+  const kok = await seriSitesi(t, [[1, metalar(3)], [2, []], [3, metalar(3)]]);
+  await rm(join(kok, "catalog/movie/seri/genre=3.json"));
+  const denetlenen = async () => (await denetle({ kok, getir: sahteGetir().getir })).hatalar;
+  const hatalar = await denetlenen();
+  assert.equal(hatalar.length, 2);
+  icerir(hatalar, "kart 2", "boş liste");
+  icerir(hatalar, "genre=3.json", "dosya yok");
+
+  await writeFile(join(kok, "koleksiyonlar.json"), "[]");
+  icerir(await denetlenen(), "koleksiyonlar.json", "seri kartı yok");
+  await rm(join(kok, "koleksiyonlar.json"));
+  icerir(await denetlenen(), "koleksiyonlar.json", "dosya yok");
 });
 
 test("komut hata varsa 1, yoksa 0 ile çıkar", async (t) => {
