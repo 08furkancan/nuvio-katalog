@@ -139,7 +139,7 @@ test("addaki seri ekleri temizlenir", async () => {
     ["Avatar: Koleksiyonu", "Avatar"],
     ["[Seri]", "[Seri]"],
   ];
-  const tr = Object.fromEntries(ornekler.map(([name], i) => [i + 1, seri(i + 1, { name })]));
+  const tr = Object.fromEntries(ornekler.map(([name], i) => [i + 101, seri(i + 101, { name })]));
   const { sonuc } = await cek(tr);
   assert.deepEqual(sonuc.map((s) => s.ad), ornekler.map(([, ad]) => ad));
 });
