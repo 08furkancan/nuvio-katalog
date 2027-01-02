@@ -6,6 +6,8 @@ import { tekPlatformaYerlestir } from "./yerlestir.mjs";
 import { platformlar as ayarPlatformlar } from "../ayar/platformlar.mjs";
 import { turler as ayarTurler } from "../ayar/turler.mjs";
 import ayarNumaralar from "../ayar/numaralar.json" with { type: "json" };
+import ayarOduller from "../ayar/oduller.json" with { type: "json" };
+import { kartKoleksiyonlari as ayarKartlar } from "../ayar/kartlar.mjs";
 import ayarSeriListesi from "../ayar/seri-listesi.json" with { type: "json" };
 import { oneCikanlar } from "../ayar/one-cikan.mjs";
 import { tmdbIstemcisi } from "./tmdb.mjs";
@@ -14,7 +16,8 @@ import { bolgeleriAl, konulariTamamla, satiriCek, trendAl, turAdlariniAl } from 
 import { kimlikDefteri } from "./kimlik.mjs";
 import { serileriCek } from "./seriler.mjs";
 import { kararVer, oncekiYayin } from "./koruma.mjs";
-import { manifestYap, metaYap, satirYaz, seriYaz, siralamaYaz } from "./yayin.mjs";
+import { KART_KATALOGU, manifestYap, metaYap, satirYaz, seriYaz, siralamaYaz } from "./yayin.mjs";
+import { kartlariCek } from "./kartlar.mjs";
 import { koleksiyonMetni, koleksiyonlariYap } from "./koleksiyon.mjs";
 import { sayfaYap } from "./sayfa.mjs";
 import { SIRALAMALAR, sekmeler, siralamalariYap, trendleBaslat } from "./siralama.mjs";
@@ -25,6 +28,8 @@ const PLATFORM_KURALI = 3;
 const SIRALAMA_SURUMU = 1;
 const AZ_ICERIK = 20;
 const AZ_SERI = 500;
+// Bundan az içerikli kart gösterilmez ve ilk kez yazılmaz.
+const AZ_KART = 10;
 const KART_KLASORU = fileURLToPath(new URL("../ayar/kart", import.meta.url));
 const TUR_EKI = { movie: "film", series: "dizi" };
 
@@ -43,6 +48,7 @@ export async function uret({
   tmdb, getir, cikti, durum, siteKoku, bugun, anahtar, bildir = () => {},
   platformlar = ayarPlatformlar, turler = ayarTurler, numaralar = ayarNumaralar,
   seriListesi = ayarSeriListesi, oneCikan = oneCikanlar,
+  kartKoleksiyonlari = ayarKartlar, oduller = ayarOduller,
 }) {
   const satirlar = satirlariKur(platformlar, turler, numaralar, bugun, await bolgeleriAl(tmdb));
   const onceki = oncekiYayin({ kok: siteKoku, yayinlandi: durum.yayinlandi, getir });
@@ -75,6 +81,13 @@ export async function uret({
   bildir(`Satırlar çekildi: ${ogeler.size}/${satirlar.length}`);
   if (![...ogeler.values()].some((o) => o.length)) throw new Error("Bütün satırlar boş döndü, yayın yapılmadı");
 
+  // Kartlar platform yerleştirmesine ve seri adaylarına katılmaz.
+  const kartListeleri = await kartlariCek({
+    tmdb, koleksiyonlar: kartKoleksiyonlari, oduller, trendler, turAdlari, bellek, bugun, getir, bildir,
+  });
+  const kartOgeleri = kartListeleri.flatMap((k) => k.ogeler);
+  bildir(`Kart listeleri çekildi: ${kartListeleri.length}`);
+
   // Yerliler önce çözülür: Cinemeta denetimi aynı içeriğin bütün satırlardaki kimliğini belirler.
   const defter = kimlikDefteri({ tmdb, getir, eski: eskiKimlikler, bugun, bildir });
   const topla = (yerli) => satirlar.filter((s) => s.yerli === yerli).flatMap((s) => ogeler.get(s) ?? []);
@@ -83,6 +96,7 @@ export async function uret({
     for (const [anahtarAdi, id] of await defter.coz(liste, { yerli: false })) kimlikler.set(anahtarAdi, id);
   };
   await coz(topla(false));
+  await coz(kartOgeleri);
 
   const filmler = new Map([...ogeler.values()].flat().filter((o) => o.type === "movie").map((o) => [o.tmdb, o]));
   const birlesim = (...listeler) => [...new Set(listeler.flat())].sort((a, b) => a - b);
@@ -95,7 +109,7 @@ export async function uret({
   await coz(seriFilmleri);
   const kartlar = seriler.filter((s) => s.secili);
   bildir(`Seri kartı: ${kartlar.length}`);
-  await konulariTamamla(tmdb, [...ogeler.values(), seriFilmleri].flat(), bildir);
+  await konulariTamamla(tmdb, [...ogeler.values(), seriFilmleri, kartOgeleri].flat(), bildir);
 
   // Aynı kimliğe düşen içeriklerden ilki kalır, sıra korunur.
   const metalar = (liste) => {
@@ -142,6 +156,33 @@ export async function uret({
     yayin.push({ satir, metas, siralamalar });
   }
 
+  // Yayınlanmış kart hiç kaybolmaz: ayardan çıkarılanın da eski listesi yazılır.
+  const kartYayini = [];
+  const kartKayitlari = {};
+  const kartMetalari = new Map(); // "type:ad" -> koleksiyon metninde gösterilecek liste
+  for (const { type, ad, ogeler: liste } of kartListeleri) {
+    const anahtarAdi = `${type}/${ad}`;
+    const eski = durum.kartlar?.[anahtarAdi];
+    let metas = metalar(liste);
+    if (!eski && metas.length < AZ_KART) continue;
+    const yeni = metas.length;
+    const { koru, kayit } = kararVer(yeni, durum.yayinlandi ? eski : undefined);
+    if (koru) {
+      metas = await onceki.satir(type, KART_KATALOGU, ad);
+      notlar.push(`KORUNDU: Kart ${ad} (${TUR_EKI[type]}): yeni liste ${yeni}, eski ${metas.length} içerik yayında (${kayit.kucukGece}. gece)`);
+    }
+    kartKayitlari[anahtarAdi] = kayit;
+    kartYayini.push({ type, ad, metas });
+    if (metas.length >= AZ_KART) kartMetalari.set(`${type}:${ad}`, metas);
+  }
+  const istenen = new Set(kartListeleri.map((k) => `${k.type}/${k.ad}`));
+  for (const [anahtarAdi, kayit] of Object.entries(durum.kartlar ?? {})) {
+    if (istenen.has(anahtarAdi)) continue;
+    const [type, ad] = anahtarAdi.split("/");
+    kartKayitlari[anahtarAdi] = kayit;
+    kartYayini.push({ type, ad, metas: await onceki.satir(type, KART_KATALOGU, ad) });
+  }
+
   await rm(cikti, { recursive: true, force: true });
   await mkdir(join(cikti, "durum"), { recursive: true });
   const yaz = (yol, metin) => writeFile(join(cikti, yol), metin);
@@ -149,27 +190,35 @@ export async function uret({
     await satirYaz(cikti, satir, metas);
     for (const [sira, liste] of Object.entries(siralamalar ?? {})) await siralamaYaz(cikti, satir, sira, liste);
   }
+  for (const { type, ad, metas } of kartYayini) {
+    await siralamaYaz(cikti, { type, id: KART_KATALOGU }, ad, metas);
+  }
   for (const seri of seriler) {
     await seriYaz(cikti, seri.no, metalar(seri.filmler), { eski: eskiSeriler.has(seri.no) });
   }
   const katalogSatirlari = satirlar.map((s) => ({ ...s, siralamalar: gorunen.get(`${s.type}:${s.id}`) }));
-  await yaz("manifest.json", JSON.stringify(manifestYap(katalogSatirlari, seriler, seriler.filter((s) => eskiSeriler.has(s.no)))));
+  const kartTurleri = ["movie", "series"].filter((type) => kartYayini.some((k) => k.type === type));
+  await yaz("manifest.json", JSON.stringify(
+    manifestYap(katalogSatirlari, seriler, seriler.filter((s) => eskiSeriler.has(s.no)), kartTurleri)));
   await yaz("durum/kimlikler.json", JSON.stringify(defter.disaAktar()));
-  const koleksiyonJson = koleksiyonMetni(
-    koleksiyonlariYap(platformlar, { numaralar, seriler: kartlar, siteKoku, siralamalar: gorunen }));
+  const koleksiyonlar = koleksiyonlariYap(platformlar, {
+    numaralar, seriler: kartlar, siteKoku, siralamalar: gorunen, kartKoleksiyonlari, kartMetalari,
+  });
+  const koleksiyonJson = koleksiyonMetni(koleksiyonlar);
   await yaz("koleksiyonlar.json", koleksiyonJson);
   await yaz("index.html", sayfaYap({ koleksiyonJson, guncelleme: bugun }));
   await cp(KART_KLASORU, join(cikti, "kart"), { recursive: true });
   if (anahtar) await anahtarTara(cikti, anahtar);
 
   const toplam = yayin.reduce((n, y) => n + y.metas.length, 0);
-  const rapor = [`${bugun}: ${yayin.length} satır, ${toplam} içerik`, `${kartlar.length} seri kartı`, ...notlar].map((s) => `- ${s}`).join("\n");
+  const rapor = [`${bugun}: ${yayin.length} satır, ${toplam} içerik`, `${kartlar.length} seri kartı`, `${kartMetalari.size} kart listesi`, ...notlar].map((s) => `- ${s}`).join("\n");
   // Yayınlanmış numara listeden düşmez: o gece çekilemese de sonra yeniden denenir.
   // durum.seriler (eski seri-<no> katalogları) olduğu gibi kalır, büyümez.
   const yayinlanan = birlesim(sabit, seriler.map((s) => s.no));
   return {
     durum: {
       ...durum, platformKurali: PLATFORM_KURALI, siralama: SIRALAMA_SURUMU, satirlar: kayitlar, seriKartlari: yayinlanan,
+      kartlar: kartKayitlari,
     },
     rapor,
   };

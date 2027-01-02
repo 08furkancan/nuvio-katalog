@@ -120,3 +120,31 @@ test("sıralama kaynakları: önce türsüz film ve dizi, sonra sekme sırasıyl
   assert.deepEqual(yerli.folders[0].sources.at(-1),
     { provider: "addon", addonId: "nuvio.katalog.tr", type: "series", catalogId: "exxen", genre: "En iyi" });
 });
+
+const meta = (no, ek = {}) => ({ id: `tt${no}`, poster: `p${no}`, background: `https://image.tmdb.org/t/p/w1280/${no}.jpg`, ...ek });
+const kartKoleksiyonlari = [
+  { id: "vitrin", title: "Vitrin", kartlar: [{ ad: "Haftanın Trendleri" }] },
+  { id: "dunya", title: "Dünya Sineması", kartlar: [{ ad: "İran" }, { ad: "Boş" }, { ad: "Çin" }, { ad: "2020'ler" }] },
+  { id: "temalar", title: "Temalar", kartlar: [{ ad: "Boş Tema" }] },
+];
+const kartMetalari = new Map([
+  ["movie:Haftanın Trendleri", [meta(1)]],
+  ["movie:İran", [meta(1)]], ["series:İran", [meta(2)]],
+  ["series:Çin", [meta(1), meta(3)]],
+  ["movie:2020'ler", [meta(1, { poster: "afis" })]],
+]);
+
+test("kart koleksiyonları: sıra, kaynaklar, slug, tekil kapak; boş kart ve koleksiyon yazılmaz", () => {
+  const k = yap({ kartKoleksiyonlari, kartMetalari });
+  assert.deepEqual(k.map((x) => x.id), ["vitrin", "populer-platformlar", "yerli-platformlar", "dunya", "film-serileri"]);
+  const [iran, cin, yillar] = k[3].folders;
+  assert.deepEqual([iran.id, cin.id, yillar.id], ["dunya-iran", "dunya-cin", "dunya-2020-ler"]);
+  assert.deepEqual(iran.sources, ["movie", "series"].map((type) =>
+    ({ provider: "addon", addonId: "nuvio.katalog.tr", type, catalogId: "kart", genre: "İran" })));
+  assert.deepEqual([iran.tileShape, iran.hideTitle], ["landscape", false]);
+  // Vitrin'de kullanılan arka plan başka koleksiyonda yine kapak olabilir.
+  assert.equal(k[0].folders[0].coverImageUrl, "https://image.tmdb.org/t/p/w780/1.jpg");
+  assert.equal(iran.coverImageUrl, "https://image.tmdb.org/t/p/w780/1.jpg");
+  assert.equal(cin.coverImageUrl, "https://image.tmdb.org/t/p/w780/3.jpg");
+  assert.equal(yillar.coverImageUrl, "afis");
+});

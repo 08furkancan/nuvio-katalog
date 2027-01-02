@@ -134,3 +134,19 @@ test("manifest: sıralaması olan satıra isteğe bağlı genre eklenir, boş di
   assert.deepEqual(dolu.extra, [{ name: "skip" }, { name: "genre", options: ["Trend", "Yeni"] }]);
   assert.deepEqual(bos.extra, [{ name: "skip" }]);
 });
+
+test("metaYap TMDB puanını bir ondalıklı metin yazar; az oyda ya da puansızsa alan yoktur", () => {
+  const oge = { type: "movie", ad: "F", afis: "p", puan: 7.25, oy: 10 };
+  assert.equal(metaYap(oge, "tt1").imdbRating, "7.3");
+  assert.equal(metaYap({ ...oge, puan: 10 }, "tt1").imdbRating, "10.0");
+  for (const ek of [{ oy: 9 }, { puan: 0 }, { oy: undefined, puan: undefined }]) {
+    assert.ok(!("imdbRating" in metaYap({ ...oge, ...ek }, "tt1")));
+  }
+});
+
+test("kart katalogları gizlidir, arama ve tür zorunludur", () => {
+  const { catalogs } = manifestYap([], [], [], ["movie", "series"]);
+  assert.deepEqual(catalogs.map((k) => [k.type, k.id, k.name, k.showInHome]),
+    [["movie", "kart", "Filmler", false], ["series", "kart", "Diziler", false]]);
+  assert.deepEqual(catalogs[0].extra, [{ name: "search", isRequired: true }, { name: "genre", isRequired: true }]);
+});

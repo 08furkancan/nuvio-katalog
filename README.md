@@ -8,13 +8,15 @@ Platform satırları bütün ülkelerden toplanır, ülke listesi her gece TMDB'
 
 Platform kartlarında sıralama sekmeleri de vardır. Popüler, TMDB popülerliğine göredir. Trend haftanın trend sırasıdır. Yeni, ilk çıkış ya da ilk yayın tarihine göredir (yeni sezon sayılmaz) ve en popüler 2000 içerik arasından seçilir. En iyi, oy sayısıyla ağırlıklandırılmış puana göredir. Yerli ve Yabancı yapımın kaynağına göre ayırır, Yerli yeni yerlilerin en yenileridir. Her sekmede en çok 500 içerik bulunur; az içerikli sekme gösterilmez.
 
+Koleksiyonlarda ayrıca Vitrin (trendler, yeni çıkanlar, en yüksek puanlılar), Dünya Sineması, Ödüllüler, Yıllar, Temalar ve Stüdyolar kartları vardır. 10'dan az içeriği olan kart gösterilmez.
+
 ## Kurulum
 
 1. Kurulum sayfasını aç: `https://<kullanıcı-adı>.github.io/nuvio-katalog/`
 2. Oradaki linki kopyala, Nuvio'da **Eklentiler** bölümüne yapıştır.
-3. Cinemeta eklentisi yoksa onu da ekle. Ayrıntılar ve IMDb puanı oradan gelir.
+3. Cinemeta eklentisi yoksa onu da ekle. Ayrıntılar oradan gelir. Listelerdeki puan TMDB puanıdır, Nuvio onu IMDb etiketiyle gösterebilir.
 4. Nuvio ayarlarında **TMDB** ayarını aç, dili **Türkçe** yap.
-5. İstersen platform ve seri kartlarının metnini **Koleksiyonlar** bölümüne yapıştır. Bu işlem mevcut koleksiyonların yerine geçer, varsa önce dışa aktar.
+5. İstersen platform, seri, Vitrin, Dünya Sineması, Ödüllüler, Yıllar, Temalar ve Stüdyolar kartlarının metnini **Koleksiyonlar** bölümüne yapıştır. Bu işlem mevcut koleksiyonların yerine geçer, varsa önce dışa aktar.
 
 ## Nasıl güncellenir
 

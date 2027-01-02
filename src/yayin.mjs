@@ -5,6 +5,9 @@ export const MANIFEST_KIMLIGI = "nuvio.katalog.tr";
 export const SERI_TURU = "Filmler";
 // Bütün serilerin tek kataloğu; tür değeri seri numarasıdır.
 export const SERI_KATALOGU = "seri";
+// Ana sayfa kartlarının kataloğu; tür değeri kart adıdır.
+export const KART_KATALOGU = "kart";
+const KART_ADLARI = { movie: "Filmler", series: "Diziler" };
 const SAYFA_BOYU = 100;
 
 export function metaYap(oge, id) {
@@ -13,18 +16,20 @@ export function metaYap(oge, id) {
   if (oge.konu) meta.description = oge.konu;
   if (oge.yil) meta.releaseInfo = String(oge.yil);
   if (oge.turler?.length) meta.genres = oge.turler;
+  // TMDB puanı; Nuvio IMDb etiketiyle gösterebilir. Az oylu puan yazılmaz.
+  if (oge.oy >= 10 && oge.puan > 0) meta.imdbRating = oge.puan.toFixed(1);
   return meta;
 }
 
-// Zorunlu tür ve showInHome: seri katalogları ana sayfada satır olmaz.
+// Zorunlu tür ve showInHome: seri ve kart katalogları ana sayfada satır olmaz.
 // Zorunlu arama: Nuvio yoksa her seriyi Keşfet listesine de ekler. Kart yalnız türle açılır.
-const seriKatalogu = (id, name) => ({
-  type: "movie", id, name, showInHome: false,
+const gizliKatalog = (id, name, type = "movie") => ({
+  type, id, name, showInHome: false,
   extra: [{ name: "search", isRequired: true }, { name: "genre", isRequired: true }],
 });
 
 // eskiler: daha önce yapıştırılmış kartların kendi katalogları.
-export function manifestYap(satirlar, seriler = [], eskiler = []) {
+export function manifestYap(satirlar, seriler = [], eskiler = [], kartTurleri = []) {
   return {
     id: MANIFEST_KIMLIGI,
     version: "1.0.0",
@@ -39,8 +44,9 @@ export function manifestYap(satirlar, seriler = [], eskiler = []) {
         type: s.type, id: s.id, name: s.ad,
         extra: [{ name: "skip" }, ...(s.siralamalar?.length ? [{ name: "genre", options: s.siralamalar }] : [])],
       })),
-      ...(seriler.length ? [seriKatalogu(SERI_KATALOGU, "Film Serileri")] : []),
-      ...eskiler.map((s) => seriKatalogu(`seri-${s.no}`, s.ad)),
+      ...kartTurleri.map((type) => gizliKatalog(KART_KATALOGU, KART_ADLARI[type], type)),
+      ...(seriler.length ? [gizliKatalog(SERI_KATALOGU, "Film Serileri")] : []),
+      ...eskiler.map((s) => gizliKatalog(`seri-${s.no}`, s.ad)),
     ],
   };
 }

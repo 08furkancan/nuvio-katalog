@@ -2,7 +2,7 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
-import { SERI_KATALOGU, SERI_TURU } from "../src/yayin.mjs";
+import { KART_KATALOGU, SERI_KATALOGU, SERI_TURU } from "../src/yayin.mjs";
 
 const CINEMETA = "https://v3-cinemeta.strem.io/meta";
 const CINEMETA_SINIRI = 8;
@@ -27,6 +27,9 @@ const sorun = (hata) =>
   hata instanceof SyntaxError ? "bozuk içerik" : hata.code === "ENOENT" ? "dosya yok" : hata.message;
 
 const dolu = (deger) => typeof deger === "string" && deger.trim() !== "";
+
+const puanGecerli = (deger) =>
+  typeof deger === "string" && /^\d{1,2}\.\d$/.test(deger) && Number(deger) > 0 && Number(deger) <= 10;
 
 function rastgele(liste, adet) {
   const kalan = [...liste];
@@ -70,7 +73,9 @@ async function satirDenetle(oku, katalog, ad, hatalar, secenek, tek = false) {
       }
       const kim = dolu(meta.id) ? meta.id : `${sayi}. sıradaki öğe`;
       if (meta.type !== type) hatalar.push(`${ad}: ${kim}: yanlış tür (${meta.type})`);
-      if (Object.hasOwn(meta, "imdbRating")) hatalar.push(`${ad}: ${kim}: imdbRating içeriyor`);
+      if (Object.hasOwn(meta, "imdbRating") && !puanGecerli(meta.imdbRating)) {
+        hatalar.push(`${ad}: ${kim}: imdbRating biçimi bozuk (${meta.imdbRating})`);
+      }
       if (!dolu(meta.name)) hatalar.push(`${ad}: ${kim}: adı boş`);
       if (!dolu(meta.id)) hatalar.push(`${ad}: ${kim}: kimliği boş`);
       else if (!kimlikler.has(meta.id)) kimlikler.add(meta.id);
@@ -105,6 +110,38 @@ async function serileriDenetle(oku, katalog, ad, hatalar) {
       const sonuc = await satirDenetle(oku, katalog, kart, hatalar, no, true);
       if (sonuc.tam && !sonuc.sayi) hatalar.push(`${kart}: boş liste`);
       for (const kimlik of sonuc.kimlikler) kimlikler.add(kimlik);
+    }
+  };
+  await Promise.all(Array.from({ length: SERI_SINIRI }, isci));
+  return kimlikler;
+}
+
+// Kart listelerinin adresleri koleksiyon metninden gelir; tür -> görülen kimlikler.
+async function kartlariDenetle(oku, turler, hatalar, kodla) {
+  const kimlikler = new Map(turler.map((type) => [type, new Set()]));
+  let kaynaklar;
+  try {
+    kaynaklar = (await oku("koleksiyonlar.json"))
+      .flatMap((k) => k.folders).flatMap((f) => f.sources)
+      .filter((s) => s.catalogId === KART_KATALOGU);
+    if (turler.length && !kaynaklar.length) throw new Error("kart kaynağı yok");
+  } catch (hata) {
+    // Manifestte kart yoksa metnin okunamaması kartlarla ilgili değildir.
+    if (turler.length) hatalar.push(`${KART_KATALOGU}: koleksiyonlar.json: ${sorun(hata)}`);
+    return kimlikler;
+  }
+  // Sabit sayıda işçi aynı listeden çeker.
+  const kalan = kaynaklar.values();
+  const isci = async () => {
+    for (const { type, genre } of kalan) {
+      const ad = `Kart ${genre} (${type})`;
+      if (!kimlikler.has(type)) {
+        hatalar.push(`${ad}: manifestte katalog yok`);
+        continue;
+      }
+      const sonuc = await satirDenetle(oku, { type, id: KART_KATALOGU }, ad, hatalar, kodla(genre));
+      if (sonuc.tam && !sonuc.sayi) hatalar.push(`${ad}: boş liste`);
+      for (const kimlik of sonuc.kimlikler) kimlikler.get(type).add(kimlik);
     }
   };
   await Promise.all(Array.from({ length: SERI_SINIRI }, isci));
@@ -151,7 +188,12 @@ export async function denetle({ kok, getir }) {
     const ttler = [...kimlikler].filter((k) => /^tt\d+$/.test(k));
     for (const tt of rastgele(ttler, ORNEK_SAYISI)) ornekler.set(`${type}/${tt}`, ad);
   };
+  const kartTurleri = kataloglar.filter((k) => k?.id === KART_KATALOGU).map((k) => k.type);
+  for (const [type, kimlikler] of await kartlariDenetle(oku, kartTurleri, hatalar, kodla)) {
+    ornekle(type, kimlikler, `Kartlar (${type})`);
+  }
   for (const katalog of kataloglar) {
+    if (katalog?.id === KART_KATALOGU) continue;
     const ad = `${katalog?.name} (${katalog?.type})`;
     if (katalog?.id === SERI_KATALOGU) {
       ornekle(katalog.type, await serileriDenetle(oku, katalog, ad, hatalar), ad);

@@ -87,7 +87,7 @@ const calistir = async (ek = {}) => {
   const cikti = ek.cikti ?? await klasor();
   const sonuc = await uret({
     tmdb: sahteTmdb(varsayilan()), getir: sahteGetir(), durum: ilkDurum(), siteKoku: SITE,
-    bugun: BUGUN, platformlar, turler, numaralar, seriListesi: [], ...ek, cikti,
+    bugun: BUGUN, platformlar, turler, numaralar, seriListesi: [], kartKoleksiyonlari: [], ...ek, cikti,
   });
   return { ...sonuc, cikti };
 };
@@ -392,4 +392,58 @@ test("trend listesi alınamazsa uret reddeder", async () => {
   const temel = sahteTmdb(varsayilan());
   const tmdb = { al: async (yol, p) => (yol.startsWith("/trending/tv") ? null : temel.al(yol, p)) };
   await assert.rejects(calistir({ tmdb }), /trending\/tv/);
+});
+
+const KARTLAR = [{ id: "vitrin", title: "Vitrin", kartlar: [
+  { ad: "Trend", film: { trend: true } },
+  { ad: "Tema", film: { sorgu: { with_keywords: "1" } }, dizi: { sorgu: { with_keywords: "1" } } },
+] }];
+// Tema sorgusunun sonuçları ayrıdır; gerisi satır sahtesinden gelir.
+const kartTmdb = (tema) => {
+  const temel = sahteTmdb(varsayilan(), { trend: aralik(1, 12) });
+  return {
+    al: async (yol, p) => {
+      if (p?.with_keywords !== "1") return temel.al(yol, p);
+      const liste = tema[yol.endsWith("movie") ? "movie" : "series"];
+      return { results: liste.map((no) => ({ ...icerik(no), vote_average: 7, vote_count: 50 })), total_pages: 1 };
+    },
+  };
+};
+const kartliCalistir = (tema, ek = {}) =>
+  calistir({ tmdb: kartTmdb(tema), kartKoleksiyonlari: KARTLAR, ...ek });
+
+test("kartlar uçtan uca yazılır; 10'dan az listeli tür gösterilmez; yerleştirmeye katılmaz", async () => {
+  const { cikti, durum, rapor } = await kartliCalistir({ movie: aralik(1, 150), series: aralik(7000, 9) });
+  assert.equal((await idler(cikti, "catalog/movie/kart/genre=Tema.json")).length, 100);
+  assert.equal((await idler(cikti, "catalog/movie/kart/genre=Tema&skip=100.json")).length, 50);
+  assert.equal((await idler(cikti, "catalog/movie/kart/genre=Trend.json")).length, 12);
+  assert.equal((await idler(cikti, "catalog/movie/netflix.json")).length, 100);
+  assert.ok(!(await dosyalar(cikti)).some((y) => y.startsWith("catalog/series/kart")));
+  assert.deepEqual((await oku(cikti, "manifest.json")).catalogs.filter((k) => k.id === "kart").map((k) => k.type), ["movie"]);
+  const [vitrin] = await oku(cikti, "koleksiyonlar.json");
+  assert.deepEqual(vitrin.folders.map((f) => [f.id, f.sources.map((s) => s.type)]),
+    [["vitrin-trend", ["movie"]], ["vitrin-tema", ["movie"]]]);
+  assert.deepEqual(durum.kartlar, { "movie/Trend": { sayi: 12, kucukGece: 0 }, "movie/Tema": { sayi: 150, kucukGece: 0 } });
+  assert.match(rapor, /^- 2 kart listesi$/m);
+});
+
+test("yayınlanmış kart küçülünce korunur, sonra küçük hali yazılır; ayardan çıksa da kaybolmaz", async () => {
+  const ilk = await kartliCalistir({ movie: aralik(1, 150), series: [] });
+  const tema = "catalog/movie/kart/genre=Tema.json";
+  const ikinci = await kartliCalistir({ movie: [1, 2], series: [] },
+    { durum: { ...ilk.durum, yayinlandi: true }, getir: sahteGetir({ yayin: ilk.cikti }) });
+  assert.deepEqual(await oku(ikinci.cikti, tema), await oku(ilk.cikti, tema));
+  assert.deepEqual(ikinci.durum.kartlar["movie/Tema"], { sayi: 150, kucukGece: 1 });
+  assert.match(ikinci.rapor, /KORUNDU: Kart Tema \(film\)/);
+
+  const durum = { ...ikinci.durum, kartlar: { ...ikinci.durum.kartlar, "movie/Tema": { sayi: 150, kucukGece: 2 } } };
+  const ucuncu = await kartliCalistir({ movie: [1, 2], series: [] },
+    { durum, getir: sahteGetir({ yayin: ikinci.cikti }) });
+  assert.deepEqual(await idler(ucuncu.cikti, tema), ["tt1", "tt2"]);
+  assert.deepEqual((await oku(ucuncu.cikti, "koleksiyonlar.json"))[0].folders.map((f) => f.title), ["Trend"]);
+
+  const dorduncu = await kartliCalistir({ movie: [], series: [] },
+    { durum: ucuncu.durum, getir: sahteGetir({ yayin: ucuncu.cikti }), kartKoleksiyonlari: [] });
+  assert.deepEqual(await idler(dorduncu.cikti, tema), ["tt1", "tt2"]);
+  assert.ok((await oku(dorduncu.cikti, "manifest.json")).catalogs.some((k) => k.id === "kart"));
 });

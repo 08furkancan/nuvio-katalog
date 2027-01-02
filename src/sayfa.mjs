@@ -47,7 +47,7 @@ ${dugme("manifest", "Linki kopyala")}
 
 <section>
 <h2>2. Cinemeta'yı ekle</h2>
-<p>Film ve dizi ayrıntıları ile IMDb puanı buradan gelir. Nuvio'da zaten varsa bu adımı geç. Yoksa bu linki de <strong>Eklentiler</strong> bölümüne yapıştır.</p>
+<p>Film ve dizi ayrıntıları buradan gelir. Listelerdeki puan TMDB puanıdır, Nuvio onu IMDb etiketiyle gösterebilir. Nuvio'da zaten varsa bu adımı geç. Yoksa bu linki de <strong>Eklentiler</strong> bölümüne yapıştır.</p>
 <input id="cinemeta" readonly aria-label="Cinemeta linki" value="https://v3-cinemeta.strem.io/manifest.json">
 ${dugme("cinemeta", "Cinemeta linkini kopyala")}
 </section>
@@ -60,7 +60,7 @@ ${dugme("cinemeta", "Cinemeta linkini kopyala")}
 <section>
 <p class="uyari">Bu işlem mevcut koleksiyonlarının yerine geçer. Varsa önce dışa aktar.</p>
 <h2>4. Platform ve seri kartları (İsteğe bağlı)</h2>
-<p>Ana sayfada <strong>Popüler Platformlar</strong>, <strong>Yerli Platformlar</strong> ve <strong>Film Serileri</strong> kartlarını istiyorsan metni kopyala, Nuvio'da <strong>Koleksiyonlar</strong> bölümüne yapıştır. Kartların içi kendiliğinden güncellenir; yeni eklenen serilerin kartını görmek için metni yeniden kopyalamak gerekir. Platform kartları haftanın trendleriyle başlar; içlerinde Popüler, Trend, Yeni, En iyi, Yerli, Yerli yeni ve Yabancı sekmeleri de vardır.</p>
+<p>Ana sayfada <strong>Popüler Platformlar</strong>, <strong>Yerli Platformlar</strong> ve <strong>Film Serileri</strong> kartlarını, ayrıca <strong>Vitrin</strong>, <strong>Dünya Sineması</strong>, <strong>Ödüllüler</strong>, <strong>Yıllar</strong>, <strong>Temalar</strong> ve <strong>Stüdyolar</strong> koleksiyonlarını istiyorsan metni kopyala, Nuvio'da <strong>Koleksiyonlar</strong> bölümüne yapıştır. Kartların içi kendiliğinden güncellenir; yeni eklenen serilerin kartını görmek için metni yeniden kopyalamak gerekir. Platform kartları haftanın trendleriyle başlar; içlerinde Popüler, Trend, Yeni, En iyi, Yerli, Yerli yeni ve Yabancı sekmeleri de vardır.</p>
 <textarea id="kutular" readonly aria-label="Kart metni">${kacir(koleksiyonJson)}</textarea>
 ${dugme("kutular", "Kart metnini kopyala")}
 </section>

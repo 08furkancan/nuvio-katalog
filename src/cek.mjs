@@ -97,7 +97,7 @@ export async function trendAl(tmdb, type) {
 
 async function sayfaAl(tmdb, type, sorgu, page, language) {
   const yol = `/discover/${TIPLER[type].yol}`;
-  const yanit = await tmdb.al(yol, { ...sorgu, language, sort_by: "popularity.desc", page });
+  const yanit = await tmdb.al(yol, { sort_by: "popularity.desc", ...sorgu, language, page });
   return yanit;
 }
 
@@ -196,6 +196,8 @@ async function sorguyuTopla(tmdb, type, sorgu, turAdlari, bellek, enCok, toplana
 }
 
 const sirala = (ogeler) => [...ogeler].sort((a, b) => b.pop - a.pop || a.tmdb - b.tmdb);
+// Kendi sıralamasını isteyen sorguda TMDB'nin sırası kalır.
+const diz = (ogeler, sorgu) => (sorgu.sort_by ? [...ogeler] : sirala(ogeler));
 
 // bellek: "type:tmdbNo" -> öğe ya da null (elenmiş); satırlar arasında paylaşılır.
 // kapsam: tmdbNo -> { kendi, tr, studyo, ulke }: platformun kendi yapımı mı, Türkiye'de var mı,
@@ -224,7 +226,7 @@ export async function satiriCek(tmdb, satir, turAdlari, bellek = new Map(), kaps
       if (ilkHata) throw ilkHata;
       const toplanan = new Map();
       await sorguyuTopla(istemci, satir.type, sorgu, turAdlari, bellek, satir.enCok, toplanan);
-      sonuclar[sira] = sirala(toplanan.values()).slice(0, satir.enCok ?? toplanan.size);
+      sonuclar[sira] = diz(toplanan.values(), sorgu).slice(0, satir.enCok ?? toplanan.size);
     }
   };
   await Promise.all(Array.from({ length: AYNI_ANDA_SORGU }, isci));
@@ -245,7 +247,7 @@ export async function satiriCek(tmdb, satir, turAdlari, bellek = new Map(), kaps
   }
   const hepsi = new Map();
   for (const oge of sonuclar.flat()) if (!hepsi.has(oge.tmdb)) hepsi.set(oge.tmdb, oge);
-  return sirala(hepsi.values());
+  return satir.sorgular.some((s) => s.sort_by) ? [...hepsi.values()] : sirala(hepsi.values());
 }
 
 // Konusu boş kalanlara özgün dildeki, yoksa ilk dolu çeviriyi yazar.

@@ -11,7 +11,7 @@ const ORTALAMA_PUAN = 6.5;
 const EN_AZ_ICERIK = 10;
 const YERLI_SEKMELERI = ["Yerli", "Yerli yeni", "Yabancı"];
 
-const agirlikli = (o) => (o.oy * o.puan + AGIRLIK_OYU * ORTALAMA_PUAN) / (o.oy + AGIRLIK_OYU);
+export const agirlikli = (o) => (o.oy * o.puan + AGIRLIK_OYU * ORTALAMA_PUAN) / (o.oy + AGIRLIK_OYU);
 
 // Sıralama kararlıdır: eşitlikte girdi sırası kalır.
 const yeniler = (ogeler, bugun) => ogeler

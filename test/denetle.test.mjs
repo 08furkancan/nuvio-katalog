@@ -80,7 +80,7 @@ test("eksik ve bozuk dosyalar hata olur, diğer satırlar denetlenmeye devam ede
 test("yanlış tür, imdbRating, boş ad/kimlik ve yinelenen kimlik hatadır", async (t) => {
   const metas = metalar(20);
   metas[1].type = "series";
-  metas[2].imdbRating = "7.1";
+  metas[2].imdbRating = 7.1;
   metas[3].name = " ";
   metas[4].id = "";
   metas[6].id = metas[5].id;
@@ -249,4 +249,50 @@ test("sıralama seçenekleri sonuna kadar denetlenir: az içerik uyarısı ve Ci
   assert.equal(hatalar.length, 2);
   icerir(hatalar, "Satır netflix (movie) Yabancı", "tt120", "tür");
   icerir(hatalar, "Satır netflix (movie) Yerli yeni", "dosya yok");
+});
+
+test("imdbRating yalnız 0-10 arası tek ondalıklı metinse geçer", async (t) => {
+  const metas = metalar(20);
+  ["7.1", "10.0", "0.0", "10.1", "7", "7.12"].forEach((puan, i) => { metas[i].imdbRating = puan; });
+  const kok = await siteKur(t, [[satirBilgisi("netflix"), metas]]);
+  const { hatalar } = await denetle({ kok, getir: sahteGetir().getir });
+  assert.equal(hatalar.length, 4);
+  for (const tt of ["tt2", "tt3", "tt4", "tt5"]) icerir(hatalar, tt, "imdbRating");
+});
+
+// adlar: kart adı -> liste; metin: koleksiyonlar.json'a kaynak olarak giren adlar.
+async function kartSitesi(t, adlar, metin = Object.keys(adlar)) {
+  const kok = await siteKur(t, []);
+  for (const [ad, metas] of Object.entries(adlar)) await siralamaYaz(kok, { type: "movie", id: "kart" }, ad, metas);
+  await writeFile(join(kok, "manifest.json"), JSON.stringify(manifestYap([], [], [], ["movie"])));
+  const sources = metin.map((genre) => ({ type: "movie", catalogId: "kart", genre }));
+  await writeFile(join(kok, "koleksiyonlar.json"), JSON.stringify([{ folders: [{ sources }] }]));
+  return kok;
+}
+
+test("kart listeleri sayfalarıyla denetlenir, adres kodlanır", async (t) => {
+  const kok = await kartSitesi(t, { "Yapay Zekâ": metalar(150) });
+  const cagrilar = [];
+  const sahte = sahteGetir();
+  const getir = async (adres) => {
+    if (String(adres).startsWith(CINEMETA)) return sahte.getir(adres);
+    cagrilar.push(String(adres));
+    return new Response(await readFile(join(kok, decodeURIComponent(String(adres).slice(ADRES.length + 1)))));
+  };
+  assert.deepEqual(await denetle({ kok: ADRES, getir }), { hatalar: [], uyarilar: [] });
+  assert.ok(cagrilar.includes(`${ADRES}/catalog/movie/kart/genre=Yapay%20Zek%C3%A2&skip=150.json`));
+  assert.equal(sahte.sorulan().length, 5);
+});
+
+test("adresi olmayan, boş ya da bozuk kart listesi ve kaynaksız metin hatadır", async (t) => {
+  const kok = await kartSitesi(t, { Bos: [], Bozuk: metalar(12) }, ["Bos", "Bozuk", "Yok"]);
+  await writeFile(join(kok, "catalog/movie/kart/genre=Bozuk.json"), "<html>");
+  const denetlenen = async () => (await denetle({ kok, getir: sahteGetir().getir })).hatalar;
+  const hatalar = await denetlenen();
+  assert.equal(hatalar.length, 3);
+  icerir(hatalar, "Kart Bos", "boş liste");
+  icerir(hatalar, "Kart Bozuk", "bozuk içerik");
+  icerir(hatalar, "Kart Yok", "dosya yok");
+  await writeFile(join(kok, "koleksiyonlar.json"), "[]");
+  icerir(await denetlenen(), "koleksiyonlar.json", "kart kaynağı yok");
 });
