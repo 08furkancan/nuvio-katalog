@@ -2,23 +2,23 @@
   "yayinlandi": true,
   "satirlar": {
     "movie:netflix": {
-      "sayi": 12894,
+      "sayi": 13207,
       "kucukGece": 0
     },
     "series:netflix": {
-      "sayi": 6253,
+      "sayi": 6254,
       "kucukGece": 0
     },
     "movie:prime": {
-      "sayi": 68759,
+      "sayi": 69773,
       "kucukGece": 0
     },
     "series:prime": {
-      "sayi": 13477,
+      "sayi": 13479,
       "kucukGece": 0
     },
     "movie:disney": {
-      "sayi": 4294,
+      "sayi": 4388,
       "kucukGece": 0
     },
     "series:disney": {
@@ -26,7 +26,7 @@
       "kucukGece": 0
     },
     "movie:hbomax": {
-      "sayi": 4570,
+      "sayi": 4577,
       "kucukGece": 0
     },
     "series:hbomax": {
@@ -42,15 +42,15 @@
       "kucukGece": 0
     },
     "movie:hulu": {
-      "sayi": 2526,
+      "sayi": 2583,
       "kucukGece": 0
     },
     "series:hulu": {
-      "sayi": 1729,
+      "sayi": 1738,
       "kucukGece": 0
     },
     "movie:paramount": {
-      "sayi": 1053,
+      "sayi": 1076,
       "kucukGece": 0
     },
     "series:paramount": {
@@ -58,7 +58,7 @@
       "kucukGece": 0
     },
     "movie:peacock": {
-      "sayi": 499,
+      "sayi": 493,
       "kucukGece": 0
     },
     "series:peacock": {
@@ -66,7 +66,7 @@
       "kucukGece": 0
     },
     "movie:mubi": {
-      "sayi": 1528,
+      "sayi": 1542,
       "kucukGece": 0
     },
     "series:mubi": {
@@ -106,15 +106,15 @@
       "kucukGece": 0
     },
     "movie:tvplus": {
-      "sayi": 1045,
+      "sayi": 1035,
       "kucukGece": 0
     },
     "series:tvplus": {
-      "sayi": 75,
+      "sayi": 76,
       "kucukGece": 0
     },
     "movie:tur-aksiyon": {
-      "sayi": 5213,
+      "sayi": 5227,
       "kucukGece": 0
     },
     "series:tur-aksiyon": {
@@ -122,39 +122,39 @@
       "kucukGece": 0
     },
     "movie:tur-animasyon": {
-      "sayi": 5275,
+      "sayi": 5297,
       "kucukGece": 0
     },
     "series:tur-animasyon": {
-      "sayi": 5062,
+      "sayi": 5060,
       "kucukGece": 0
     },
     "movie:tur-belgesel": {
-      "sayi": 6309,
+      "sayi": 6435,
       "kucukGece": 0
     },
     "series:tur-belgesel": {
-      "sayi": 5169,
+      "sayi": 5167,
       "kucukGece": 0
     },
     "movie:tur-bilim-kurgu": {
-      "sayi": 5203,
+      "sayi": 5208,
       "kucukGece": 0
     },
     "series:tur-bilim-kurgu": {
-      "sayi": 1556,
+      "sayi": 1557,
       "kucukGece": 0
     },
     "movie:tur-biyografi": {
-      "sayi": 3908,
+      "sayi": 4371,
       "kucukGece": 0
     },
     "series:tur-biyografi": {
-      "sayi": 383,
+      "sayi": 384,
       "kucukGece": 0
     },
     "movie:tur-gizem": {
-      "sayi": 5254,
+      "sayi": 5287,
       "kucukGece": 0
     },
     "series:tur-gizem": {
@@ -162,15 +162,15 @@
       "kucukGece": 0
     },
     "movie:tur-drama": {
-      "sayi": 6995,
+      "sayi": 7268,
       "kucukGece": 0
     },
     "series:tur-drama": {
-      "sayi": 5388,
+      "sayi": 5386,
       "kucukGece": 0
     },
     "movie:tur-epik": {
-      "sayi": 493,
+      "sayi": 522,
       "kucukGece": 0
     },
     "series:tur-epik": {
@@ -178,7 +178,7 @@
       "kucukGece": 0
     },
     "movie:tur-erotik": {
-      "sayi": 1450,
+      "sayi": 1470,
       "kucukGece": 0
     },
     "series:tur-erotik": {
@@ -186,7 +186,7 @@
       "kucukGece": 0
     },
     "movie:tur-fantastik": {
-      "sayi": 5219,
+      "sayi": 5248,
       "kucukGece": 0
     },
     "series:tur-fantastik": {
@@ -194,7 +194,7 @@
       "kucukGece": 0
     },
     "movie:tur-genclik": {
-      "sayi": 4658,
+      "sayi": 5004,
       "kucukGece": 0
     },
     "series:tur-genclik": {
@@ -202,15 +202,15 @@
       "kucukGece": 0
     },
     "movie:tur-gerilim": {
-      "sayi": 5521,
+      "sayi": 5604,
       "kucukGece": 0
     },
     "series:tur-gerilim": {
-      "sayi": 1285,
+      "sayi": 1286,
       "kucukGece": 0
     },
     "movie:tur-kara-film": {
-      "sayi": 1394,
+      "sayi": 1635,
       "kucukGece": 0
     },
     "series:tur-kara-film": {
@@ -218,23 +218,23 @@
       "kucukGece": 0
     },
     "movie:tur-komedi": {
-      "sayi": 6116,
+      "sayi": 6267,
       "kucukGece": 0
     },
     "series:tur-komedi": {
-      "sayi": 5157,
+      "sayi": 5154,
       "kucukGece": 0
     },
     "movie:tur-korku": {
-      "sayi": 5587,
+      "sayi": 5633,
       "kucukGece": 0
     },
     "series:tur-korku": {
-      "sayi": 557,
+      "sayi": 558,
       "kucukGece": 0
     },
     "movie:tur-macera": {
-      "sayi": 5159,
+      "sayi": 5158,
       "kucukGece": 0
     },
     "series:tur-macera": {
@@ -242,7 +242,7 @@
       "kucukGece": 0
     },
     "movie:tur-muzikal": {
-      "sayi": 3143,
+      "sayi": 3630,
       "kucukGece": 0
     },
     "series:tur-muzikal": {
@@ -250,15 +250,15 @@
       "kucukGece": 0
     },
     "movie:tur-suc": {
-      "sayi": 5211,
+      "sayi": 5204,
       "kucukGece": 0
     },
     "series:tur-suc": {
-      "sayi": 5051,
+      "sayi": 5050,
       "kucukGece": 0
     },
     "movie:tur-psikolojik": {
-      "sayi": 1589,
+      "sayi": 1641,
       "kucukGece": 0
     },
     "series:tur-psikolojik": {
@@ -266,7 +266,7 @@
       "kucukGece": 0
     },
     "movie:tur-romantik": {
-      "sayi": 5358,
+      "sayi": 5419,
       "kucukGece": 0
     },
     "series:tur-romantik": {
@@ -274,7 +274,7 @@
       "kucukGece": 0
     },
     "movie:tur-savas": {
-      "sayi": 5026,
+      "sayi": 5023,
       "kucukGece": 0
     },
     "series:tur-savas": {
@@ -282,23 +282,23 @@
       "kucukGece": 0
     },
     "movie:tur-spor": {
-      "sayi": 2768,
+      "sayi": 3141,
       "kucukGece": 0
     },
     "series:tur-spor": {
-      "sayi": 722,
+      "sayi": 723,
       "kucukGece": 0
     },
     "movie:tur-tarihi": {
-      "sayi": 5070,
+      "sayi": 5072,
       "kucukGece": 0
     },
     "series:tur-tarihi": {
-      "sayi": 1721,
+      "sayi": 1722,
       "kucukGece": 0
     },
     "movie:tur-vahsi-bati": {
-      "sayi": 5016,
+      "sayi": 5015,
       "kucukGece": 0
     },
     "series:tur-vahsi-bati": {
@@ -306,7 +306,7 @@
       "kucukGece": 0
     },
     "movie:tur-yerli": {
-      "sayi": 5041,
+      "sayi": 5040,
       "kucukGece": 0
     },
     "series:tur-yerli": {
@@ -314,15 +314,15 @@
       "kucukGece": 0
     },
     "movie:tur-zombi": {
-      "sayi": 1880,
+      "sayi": 2082,
       "kucukGece": 0
     },
     "series:tur-zombi": {
-      "sayi": 247,
+      "sayi": 248,
       "kucukGece": 0
     }
   },
-  "tarih": "2027-01-01",
+  "tarih": "2027-01-02",
   "platformKurali": 3,
   "seriler": [
     10,
