@@ -1,7 +1,7 @@
 // TMDB'nin parçaladığı ya da eksik bıraktığı seriler: ana seri numarası -> eklenecekler.
 // seriler: karta katılan TMDB serileri (yeni filmleri kendiliğinden gelir), filmler: serisi olmayan tek filmler.
 export const seriEkleri = new Map([
-  [10, { filmler: [12180, 330459, 348350, 1228710] }], // Yıldız Savaşları: Klon Savaşları, Rogue One, Solo, Mandalorian
+  [10, { ad: "Star Wars", filmler: [12180, 330459, 348350, 1228710] }], // Klon Savaşları, Rogue One, Solo, Mandalorian
   [263, { ad: "Batman", seriler: [120794, 948485], filmler: [209112] }], // 1989-1997, The Batman, Batman v Superman
   [556, { ad: "Örümcek Adam", seriler: [125574, 531241, 573436] }], // İnanılmaz, Yenilmezler, Örümcek Evreni
   [748, { seriler: [453993], filmler: [340102] }], // X-Men: Wolverine, Yeni Mutantlar
